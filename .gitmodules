@@ -7,3 +7,15 @@
 [submodule "lib/sol2"]
 	path = lib/sol2
 	url = https://github.com/ThePhD/sol2.git
+[submodule "lib/ntfstl"]
+	path = lib/ntfstl
+	url = https://github.com/nesktf/ntfstl.git
+[submodule "lib/fmt"]
+	path = lib/fmt
+	url = https://github.com/fmtlib/fmt.git
+[submodule "lib/imgui"]
+	path = lib/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "lib/ranmath"]
+	path = lib/ranmath
+	url = https://github.com/nesktf/ranmath.git

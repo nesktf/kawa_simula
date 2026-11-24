@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.25)
 include(ExternalProject)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -7,6 +7,40 @@ project(okuu CXX C)
 
 set(LIB_INCLUDE)
 set(LIB_LINK)
+set(LIB_SOURCES)
+set(LIB_DIR "${CMAKE_CURRENT_LIST_DIR}/lib")
+set(SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_ENABLE_EXPORTS ON)
+string(APPEND CMAKE_C_FLAGS " $ENV{CFLAGS} -Wall -Wextra -Wpedantic -Wno-psabi")
+set(CMAKE_C_FLAGS_DEBUG "-O0 -g2 -ggdb")
+set(CMAKE_C_FLAGS_RELEASE "-O3")
+string(APPEND CMAKE_CXX_FLAGS " $ENV{CXXFLAGS} -Wall -Wextra -Wpedantic -Wno-psabi -Wno-template-body")
+set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g2 -ggdb")
+set(CMAKE_CXX_FLAGS_RELEASE "-O3")
+
+# project sources
+set(SOURCE_FILES
+  "${SRC_DIR}/main.cpp"
+  "${SRC_DIR}/game.cpp"
+  "${SRC_DIR}/script/lua_api.cpp"
+  "${SRC_DIR}/stage/movement.cpp"
+)
+
+find_package(PkgConfig REQUIRED)
+
+# openal
+pkg_search_module(OPENAL REQUIRED openal)
+list(APPEND LIB_INCLUDE ${OPENAL_INCLUDE_DIRS})
+list(APPEND LIB_LINK ${OPENAL_LIBRARIES})
+
+# libfmt
+add_subdirectory("${LIB_DIR}/fmt")
+list(APPEND LIB_INCLUDE "${LIB_DIR}/fmt/include")
+list(APPEND LIB_LINK fmt)
 
 # luajit
 find_package(PkgConfig REQUIRED)
@@ -14,39 +48,61 @@ pkg_search_module(LuaJIT REQUIRED luajit)
 list(APPEND LIB_INCLUDE ${LuaJIT_INCLUDE_DIRS})
 list(APPEND LIB_LINK ${LuaJIT_LIBRARIES})
 
+# ntfstl
+add_subdirectory("${LIB_DIR}/ntfstl")
+list(APPEND LIB_LINK ntfstl::ntfstl)
+
+# ranmath
+add_subdirectory("${LIB_DIR}/ranmath")
+list(APPEND LIB_LINK ranmath::ranmath)
+
 # sol2
 set(SOL2_ENABLE_INSTALL OFF)
 set(SOL2_LUA_VERSION "LuaJIT")
 set(SOL2_BUILD_LUA FALSE)
 set(SOL2_SYSTEM_INCLUDE OFF)
-add_subdirectory("lib/sol2")
+add_subdirectory("${LIB_DIR}/sol2")
 list(APPEND LIB_LINK sol2::sol2)
 list(APPEND LIB_INCLUDE sol2::sol2)
 
-# shogle
-add_subdirectory("lib/shogle")
-list(APPEND LIB_INCLUDE shogle)
-list(APPEND LIB_LINK shogle)
+if (NINTENDO_SWITCH)
+  set(WINDOW_BACKEND "SDL2" CACHE STRING "Windowing backend" FORCE)
+else()
+  set(WINDOW_BACKEND "GLFW" CACHE STRING "Windowing backend")
+endif()
+set_property(CACHE WINDOW_BACKEND PROPERTY STRINGS "GLFW" "SDL2")
+
+# imgui
+file(GLOB IMGUI_SOURCES "${LIB_DIR}/imgui/*.cpp")
+list(APPEND IMGUI_SOURCES "${LIB_DIR}/imgui/backends/imgui_impl_opengl3.cpp")
+list(APPEND LIB_INCLUDE "${LIB_DIR}/imgui" "${LIB_DIR}/imgui/backends")
+
+if (WINDOW_BACKEND STREQUAL "SDL2")
+  # sdl2
+  pkg_search_module(SDL2 REQUIRED sdl2)
+  list(APPEND LIB_INCLUDE ${SDL2_INCLUDE_DIRS})
+  list(APPEND LIB_LINK ${SDL2_LIBRARIES})
+  list(APPEND IMGUI_SOURCES "${LIB_DIR}/imgui/backends/imgui_impl_sdl2.cpp")
+  list(APPEND SOURCE_FILES "${SRC_DIR}/render/display_sdl2.cpp")
+else()
+  # glfw
+  pkg_search_module(GLFW REQUIRED glfw3)
+  list(APPEND LIB_INCLUDE ${GLFW_INCLUDE_DIRS})
+  list(APPEND LIB_LINK ${GLFW_LIBRARIES})
+  list(APPEND IMGUI_SOURCES "${LIB_DIR}/imgui/backends/imgui_impl_glfw.cpp")
+  list(APPEND SOURCE_FILES "${SRC_DIR}/render/display_glfw.cpp")
+endif()
+list(APPEND LIB_SOURCES ${IMGUI_SOURCES})
+
+# glad
+list(APPEND LIB_INCLUDE "${LIB_DIR}/glad/include")
+list(APPEND LIB_SOURCES "${LIB_DIR}/glad/src/glad.c")
 
 # chimatools
-ExternalProject_Add(chimatools
-  SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/lib/chimatools"
-  BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/lib/chimatools"
-  CONFIGURE_COMMAND ""
-  BUILD_COMMAND make -C <SOURCE_DIR> BUILD_DIR=<BINARY_DIR> lib
-  BUILD_BYPRODUCTS <BINARY_DIR>/libchimatools.a
-  INSTALL_COMMAND ""
-)
-list(APPEND LIB_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/lib/chimatools/include")
-list(APPEND LIB_LINK "${CMAKE_CURRENT_BINARY_DIR}/lib/chimatools/libchimatools.a")
+add_subdirectory("${LIB_DIR}/chimatools")
+list(APPEND LIB_LINK chimatools)
 
-file(GLOB_RECURSE SOURCE_FILES "src/*.cpp")
-
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(CMAKE_CXX_FLAGS_DEBUG "$ENV{CXXFLAGS} -Wall -Wextra -Wpedantic -O0 -g2 -ggdb -Wno-psabi")
-set(CMAKE_CXX_FLAGS_RELEASE "$ENV{CXXFLAGS} -Wall -Wextra -Wpedantic -O3 -Wno-psabi")
-
-add_executable(${PROJECT_NAME} ${SOURCE_FILES})
+add_executable(${PROJECT_NAME} ${SOURCE_FILES} ${LIB_SOURCES})
 target_include_directories(${PROJECT_NAME} PUBLIC lib src ${LIB_INCLUDE})
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 20)
 target_link_libraries(${PROJECT_NAME} ${LIB_LINK})
