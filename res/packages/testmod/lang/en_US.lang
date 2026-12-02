@@ -1,0 +1,18 @@
+meta.mod_name = Test mod
+meta.mod_desc = A test mod
+player.marisa.name = Kirisame Marisa
+player.marisa.desc Ordinary Magician
+spell.marisa_a.name = Love Sign ~ "Master Spark"
+spell.marisa_a.desc = Marisa shoots a big fucking laser
+boss.reimu.name = Hakurei Reimu
+boss.reimu.desc = Eternal Shrine Maiden
+boss.cirno.name = Cirno
+boss.cirno.desc = バカ
+stage0.name = Test Level
+stage0.desc = This is a test level!
+stage0.dialog1 = Wanna have a match Reimu?
+stage0.dialog2 = Sure why not.\nI was hoping to do something interesting today.
+stage0.dialog3 = Show me what you got then!
+stage0.dialog4 = That was fun.
+stage0.dialog5 = I am in this mod too!11!1!
+stage0.dialog6 = Shut up you バカ.
