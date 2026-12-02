@@ -4,7 +4,7 @@
 
 #include <ranmath/ran.hpp>
 
-namespace okuu {
+namespace kawa {
 
 using ran::Cmplxf32;
 using ran::Vec2f32;
@@ -88,4 +88,4 @@ private:
   f32 _attr_exp;
 };
 
-} // namespace okuu
+} // namespace kawa

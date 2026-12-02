@@ -5,7 +5,7 @@
 
 #include <sol/sol.hpp>
 
-namespace okuu {
+namespace kawa {
 
 using EntityHandle = FreelistHandle;
 
@@ -36,4 +36,4 @@ public:
   u32 flags;
 };
 
-} // namespace okuu
+} // namespace kawa

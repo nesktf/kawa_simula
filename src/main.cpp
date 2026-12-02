@@ -5,15 +5,15 @@
 
 #include <chrono>
 
-namespace okuu {
+namespace kawa {
 
-[[noreturn]] void okuu_panic_handler(const char* file, const char* func, int line,
+[[noreturn]] void kawa_panic_handler(const char* file, const char* func, int line,
                                      const char* msg) {
   static constexpr std::string_view srcdir =
 #ifdef _WIN
-    "danmaku_engine\\src\\";
+    "kawa_simula\\src\\";
 #else
-    "danmaku_engine/src/";
+    "kawa_simula/src/";
 #endif
   std::string_view str{file};
   const auto src_dir_pos = str.find(srcdir);
@@ -22,8 +22,8 @@ namespace okuu {
   }
   // str should still be null terminated at this point
   fprintf(stderr, "PANIC: %s@%s:%d: %s\n", func, str.data(), line, msg);
-  OKUU_ABORT();
-  OKUU_UNREACHABLE();
+  KAWA_ABORT();
+  KAWA_UNREACHABLE();
 }
 
 namespace {
@@ -71,13 +71,13 @@ void Logger::log_str(LogLevel lvl, std::string_view str) {
   fmt::println(out, "[{:%H:%M:%S}.{:03d}]\033{}\033[0m {}", *time_tm, ms, prefixes[(u32)lvl], str);
 }
 
-} // namespace okuu
+} // namespace kawa
 
 int main(int argc, char* argv[]) {
-  OKUU_UNUSED(argc);
-  OKUU_UNUSED(argv);
+  KAWA_UNUSED(argc);
+  KAWA_UNUSED(argv);
   try {
-    okuu::GameContext game;
+    kawa::GameContext game;
     game.init();
     game.run();
   } catch (...) {

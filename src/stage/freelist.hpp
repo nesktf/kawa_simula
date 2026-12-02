@@ -4,7 +4,7 @@
 
 #include <utility>
 
-namespace okuu {
+namespace kawa {
 
 struct FreelistHandle {
 public:
@@ -247,4 +247,4 @@ private:
   size_t _count = 0;
 };
 
-} // namespace okuu
+} // namespace kawa

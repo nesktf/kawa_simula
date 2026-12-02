@@ -3,7 +3,7 @@
 #include "render/display.hpp"
 #include "script/lua_api.hpp"
 
-namespace okuu {
+namespace kawa {
 
 class GameContext final : public IDisplayListener {
 public:
@@ -32,4 +32,4 @@ public:
   Display _display;
 };
 
-} // namespace okuu
+} // namespace kawa

@@ -2,14 +2,14 @@
 
 #include <glad/glad.h>
 
-namespace okuu {
+namespace kawa {
 
 GameContext::GameContext() : _script(), _display() {}
 
 GameContext::~GameContext() {
   _display.destroy();
   _script.reset();
-  okuu_info("bye bye! (in mario voice)");
+  kawa_info("bye bye! (in mario voice)");
 }
 
 namespace {
@@ -27,7 +27,7 @@ constexpr bool s_start_fullscreen = false;
 } // namespace
 
 GameContext& GameContext::instance() {
-  okuu_assert(s_the_game, "Game uninitialized");
+  kawa_assert(s_the_game, "Game uninitialized");
   return *s_the_game;
 }
 
@@ -40,48 +40,48 @@ void GameContext::init() {
     .can_fullscreen = true,
   };
 
-  _display.init("okuu", display_mode, s_start_fullscreen, this);
-  okuu_info("Display initialized");
+  _display.init("kawa", display_mode, s_start_fullscreen, this);
+  kawa_info("Display initialized");
 
   if (!gladLoadGLLoader((GLADloadproc)Display::proc_address_func())) {
-    okuu_panic("Failed to initialize GLAD");
+    kawa_panic("Failed to initialize GLAD");
   }
 
   _script = ScriptContext::create();
-  okuu_info("Script context initialized");
+  kawa_info("Script context initialized");
 
-  okuu_info("Ohayou1!1!!!");
+  kawa_info("Ohayou1!1!!!");
 }
 
 void GameContext::run() {}
 
 void GameContext::on_fb_resize(i32 width, i32 height) {
-  OKUU_UNUSED(width);
-  OKUU_UNUSED(height);
+  KAWA_UNUSED(width);
+  KAWA_UNUSED(height);
 }
 
 void GameContext::on_mouse_button(InputButton button, bool pressed) {
-  OKUU_UNUSED(button);
-  OKUU_UNUSED(pressed);
+  KAWA_UNUSED(button);
+  KAWA_UNUSED(pressed);
 }
 
 void GameContext::on_cursor_pos(f64 xpos, f64 ypos) {
-  OKUU_UNUSED(xpos);
-  OKUU_UNUSED(ypos);
+  KAWA_UNUSED(xpos);
+  KAWA_UNUSED(ypos);
 }
 
 void GameContext::on_scroll(f64 yoffset) {
-  OKUU_UNUSED(yoffset);
+  KAWA_UNUSED(yoffset);
 }
 
 void GameContext::on_key(InputKey key, bool pressed, bool repeat) {
-  OKUU_UNUSED(key);
-  OKUU_UNUSED(pressed);
-  OKUU_UNUSED(repeat);
+  KAWA_UNUSED(key);
+  KAWA_UNUSED(pressed);
+  KAWA_UNUSED(repeat);
 }
 
 void GameContext::on_char(u32 codepoint) {
-  OKUU_UNUSED(codepoint);
+  KAWA_UNUSED(codepoint);
 }
 
-} // namespace okuu
+} // namespace kawa

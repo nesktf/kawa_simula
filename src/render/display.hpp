@@ -4,7 +4,7 @@
 
 #include <utility>
 
-namespace okuu {
+namespace kawa {
 
 enum class InputKey {
   KEY_NONE = 0,
@@ -157,4 +157,4 @@ private:
   Array<bool, 4> _stick_dirs{};
 };
 
-} // namespace okuu
+} // namespace kawa

@@ -4,7 +4,7 @@
 
 #include <sol/sol.hpp>
 
-namespace okuu {
+namespace kawa {
 
 class LuaContext {
 public:
@@ -19,4 +19,4 @@ public:
   static void register_api(LuaContext& ctx);
 };
 
-} // namespace okuu
+} // namespace kawa

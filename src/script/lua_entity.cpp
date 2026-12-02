@@ -1,7 +1,7 @@
 #include "script/lua_api_impl.hpp"
 
-namespace okuu {
+namespace kawa {
 
 void LuaEntityApi::register_api(LuaContext& ctx) {}
 
-} // namespace okuu
+} // namespace kawa

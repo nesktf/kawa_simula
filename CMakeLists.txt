@@ -3,7 +3,7 @@ include(ExternalProject)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-project(okuu CXX C)
+project(kawa_simula CXX C)
 
 set(LIB_INCLUDE)
 set(LIB_LINK)
@@ -27,7 +27,6 @@ set(SOURCE_FILES
   "${SRC_DIR}/main.cpp"
   "${SRC_DIR}/game.cpp"
   "${SRC_DIR}/script/lua_api.cpp"
-  "${SRC_DIR}/stage/movement.cpp"
 )
 
 find_package(PkgConfig REQUIRED)

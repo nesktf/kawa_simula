@@ -1,16 +1,16 @@
 #pragma once
 
-#define OKUU_UNREACHABLE   NTF_UNREACHABLE
-#define OKUU_ABORT         NTF_ABORT
-#define OKUU_UNUSED(thing) (void)thing
-#define okuu_assert        NTF_ASSERT
-#define okuu_panic(msg)    ::okuu::okuu_panic_handler(__FILE__, __PRETTY_FUNCTION__, __LINE__, msg)
+#define KAWA_UNREACHABLE   NTF_UNREACHABLE
+#define KAWA_ABORT         NTF_ABORT
+#define KAWA_UNUSED(thing) (void)thing
+#define kawa_assert        NTF_ASSERT
+#define kawa_panic(msg)    ::kawa::kawa_panic_handler(__FILE__, __PRETTY_FUNCTION__, __LINE__, msg)
 
-#define okuu_error(fmt, ...)   ::okuu::Logger::log_error(fmt __VA_OPT__(, ) __VA_ARGS__)
-#define okuu_warn(fmt, ...)    ::okuu::Logger::log_warn(fmt __VA_OPT__(, ) __VA_ARGS__)
-#define okuu_info(fmt, ...)    ::okuu::Logger::log_info(fmt __VA_OPT__(, ) __VA_ARGS__)
-#define okuu_debug(fmt, ...)   ::okuu::Logger::log_debug(fmt __VA_OPT__(, ) __VA_ARGS__)
-#define okuu_verbose(fmt, ...) ::okuu::Logger::log_verbose(fmt __VA_OPT__(, ) __VA_ARGS__)
+#define kawa_error(fmt, ...)   ::kawa::Logger::log_error(fmt __VA_OPT__(, ) __VA_ARGS__)
+#define kawa_warn(fmt, ...)    ::kawa::Logger::log_warn(fmt __VA_OPT__(, ) __VA_ARGS__)
+#define kawa_info(fmt, ...)    ::kawa::Logger::log_info(fmt __VA_OPT__(, ) __VA_ARGS__)
+#define kawa_debug(fmt, ...)   ::kawa::Logger::log_debug(fmt __VA_OPT__(, ) __VA_ARGS__)
+#define kawa_verbose(fmt, ...) ::kawa::Logger::log_verbose(fmt __VA_OPT__(, ) __VA_ARGS__)
 
 #include <ntf/expected.hpp>
 #include <ntf/optional.hpp>
@@ -23,9 +23,9 @@
 #include <string_view>
 #include <vector>
 
-namespace okuu {
+namespace kawa {
 
-[[noreturn]] void okuu_panic_handler(const char* file, const char* func, int line,
+[[noreturn]] void kawa_panic_handler(const char* file, const char* func, int line,
                                      const char* msg);
 
 using namespace ntf::numdefs;
@@ -196,4 +196,4 @@ public:
   }
 };
 
-} // namespace okuu
+} // namespace kawa

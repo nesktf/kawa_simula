@@ -4,7 +4,7 @@
 
 #include <cstdio>
 
-namespace okuu {
+namespace kawa {
 
 void* Display::proc_address_func() {
   return (void*)&glfwGetProcAddress;
@@ -185,7 +185,7 @@ Display::Display() {
     const char* err;
     glfwGetError(&err);
     fprintf(stderr, "Failed to initialize GLFW: %s\n", err);
-    okuu_panic("Failed to initialize GLFW");
+    kawa_panic("Failed to initialize GLFW");
   }
 
   auto monitor = glfwGetPrimaryMonitor();
@@ -218,7 +218,7 @@ void Display::init(const char* title, const DisplayMode& mode, bool fullscreen,
     const char* err;
     glfwGetError(&err);
     fprintf(stderr, "Failed to create GLFW window: %s\n", err);
-    okuu_panic("Failed to create GLFW window");
+    kawa_panic("Failed to create GLFW window");
   }
 
   auto* win = (GLFWwindow*)_handle;
@@ -240,7 +240,7 @@ void Display::init(const char* title, const DisplayMode& mode, bool fullscreen,
 
   glfwSetMouseButtonCallback(
     win, +[](GLFWwindow* w, int button, int action, int mods) {
-      OKUU_UNUSED(mods);
+      KAWA_UNUSED(mods);
       auto& self = *static_cast<Display*>(glfwGetWindowUserPointer(w));
       if (self._listener) {
         self._listener->on_mouse_button(map_button(button), action == GLFW_PRESS);
@@ -257,7 +257,7 @@ void Display::init(const char* title, const DisplayMode& mode, bool fullscreen,
 
   glfwSetScrollCallback(
     win, +[](GLFWwindow* w, double xoffset, double yoffset) {
-      OKUU_UNUSED(xoffset);
+      KAWA_UNUSED(xoffset);
       auto& self = *static_cast<Display*>(glfwGetWindowUserPointer(w));
       if (self._listener) {
         self._listener->on_scroll(yoffset);
@@ -266,8 +266,8 @@ void Display::init(const char* title, const DisplayMode& mode, bool fullscreen,
 
   glfwSetKeyCallback(
     win, +[](GLFWwindow* w, int key, int scancode, int action, int mods) {
-      OKUU_UNUSED(scancode);
-      OKUU_UNUSED(mods);
+      KAWA_UNUSED(scancode);
+      KAWA_UNUSED(mods);
       auto& self = *static_cast<Display*>(glfwGetWindowUserPointer(w));
       if (self._listener) {
         self._listener->on_key(map_key(key), action != GLFW_RELEASE, action == GLFW_REPEAT);
@@ -340,4 +340,4 @@ bool Display::is_grabbed() const {
   return glfwGetInputMode((GLFWwindow*)_handle, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
 }
 
-} // namespace okuu
+} // namespace kawa

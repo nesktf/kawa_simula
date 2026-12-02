@@ -4,7 +4,7 @@
 
 #include <sol/forward.hpp>
 
-namespace okuu {
+namespace kawa {
 
 class LuaContext;
 
@@ -27,4 +27,4 @@ private:
   Unq<LuaContext, LuaDeleter> _lua;
 };
 
-} // namespace okuu
+} // namespace kawa

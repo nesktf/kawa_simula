@@ -7,7 +7,7 @@
 #include <cmath>
 #include <cstdio>
 
-namespace okuu {
+namespace kawa {
 
 void* Display::proc_address_func() {
   return (void*)&SDL_GL_GetProcAddress;
@@ -202,7 +202,7 @@ Display::Display() {
 
   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
     fprintf(stderr, "Failed to initialize SDL2: %s\n", SDL_GetError());
-    okuu_panic("Failed to initialize SDL2");
+    kawa_panic("Failed to initialize SDL2");
   }
 
   for (int i = 0; i < SDL_NumJoysticks(); ++i) {
@@ -257,13 +257,13 @@ void Display::init(const char* title, const DisplayMode& mode, bool fullscreen,
                              mode.height, flags);
   if (!_handle) {
     fprintf(stderr, "Failed to create SDL2 window: %s\n", SDL_GetError());
-    okuu_panic("Failed to create SDL2 window");
+    kawa_panic("Failed to create SDL2 window");
   }
 
   _gl_context = SDL_GL_CreateContext((SDL_Window*)_handle);
   if (!_gl_context) {
     fprintf(stderr, "Failed to create SDL2 OpenGL context: %s\n", SDL_GetError());
-    okuu_panic("Failed to create SDL2 OpenGL context");
+    kawa_panic("Failed to create SDL2 OpenGL context");
   }
 
   SDL_GL_MakeCurrent((SDL_Window*)_handle, (SDL_GLContext)_gl_context);
@@ -632,4 +632,4 @@ bool Display::is_grabbed() const {
   return _grabbed;
 }
 
-} // namespace okuu
+} // namespace kawa
