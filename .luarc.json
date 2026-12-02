@@ -1,5 +1,5 @@
 {
-  "diagnostics.globals": [ "okuu" ],
+  "diagnostics.globals": [ "kawa" ],
   "diagnostics.disable": [
     "trailing-space"
   ]
