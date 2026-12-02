@@ -1,12 +1,15 @@
 #include "game.hpp"
 
+#include "util/logger.hpp"
+
 #include <glad/glad.h>
 
 namespace kawa {
 
-GameContext::GameContext() : _script(), _display() {}
+GameContext::GameContext() : _script(), _display(), _stage() {}
 
 GameContext::~GameContext() {
+  _stage.reset();
   _display.destroy();
   _script.reset();
   kawa_info("bye bye! (in mario voice)");

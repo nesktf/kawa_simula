@@ -8,7 +8,12 @@ namespace kawa {
 
 struct FreelistHandle {
 public:
+  static constexpr FreelistHandle null() noexcept { return {}; }
+
+public:
   constexpr bool operator==(const FreelistHandle&) const noexcept = default;
+
+  constexpr bool is_null() const noexcept { return (*this) == null(); }
 
 public:
   u32 index = 0xFFFFFFFF;

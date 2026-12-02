@@ -1,7 +1,9 @@
 #pragma once
 
 #include "render/display.hpp"
-#include "script/lua_api.hpp"
+#include "script/context.hpp"
+#include "stage/stage.hpp"
+#include "util/optional.hpp"
 
 namespace kawa {
 
@@ -30,6 +32,7 @@ public:
 public:
   Optional<ScriptContext> _script;
   Display _display;
+  Optional<Stage> _stage;
 };
 
 } // namespace kawa

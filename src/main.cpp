@@ -1,14 +1,15 @@
 #include "game.hpp"
+#include "util/logger.hpp"
 
 #include <fmt/chrono.h>
 #include <fmt/printf.h>
 
 #include <chrono>
 
-namespace kawa {
+extern "C" {
 
-[[noreturn]] void kawa_panic_handler(const char* file, const char* func, int line,
-                                     const char* msg) {
+KAWA_NORETURN void kawa__panic_handler(const char* file, const char* func, int line,
+                                       const char* msg) {
   static constexpr std::string_view srcdir =
 #ifdef _WIN
     "kawa_simula\\src\\";
@@ -25,6 +26,10 @@ namespace kawa {
   KAWA_ABORT();
   KAWA_UNREACHABLE();
 }
+
+} // extern "C"
+
+namespace kawa {
 
 namespace {
 

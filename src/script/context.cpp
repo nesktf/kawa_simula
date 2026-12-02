@@ -1,4 +1,4 @@
-#include "script/lua_api_impl.hpp"
+#include "script/context_impl.hpp"
 
 namespace kawa {
 
@@ -12,6 +12,9 @@ ScriptContext ScriptContext::create() {
                           sol::lib::ffi);
   sol::table api = ctx->lua.create_named_table("kawa");
   api["_ctx"] = ctx;
+
+  // init lua apis
+  LuaContext::register_entity_api(*ctx);
 
   return {create_t(), Unq<LuaContext, LuaDeleter>{ctx}};
 }
