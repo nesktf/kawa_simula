@@ -26,7 +26,8 @@ function Event:cancel() end
 function Event:is_signaled() end
 
 ---create a custom event
-function kawa.event_create() end
+---@return Event
+function kawa.create_event() end
 
 ---@class TaskEvents
 ---@field finished Event signaled/cancelled when the task exits/is aborted
@@ -180,19 +181,6 @@ function kawa.task_bind(entity) end
 ---alias for task_current():defer(fn)
 ---@param fn fun(canceled: boolean)
 function kawa.task_defer(fn) end
-
----@class BossEvents
----@field defeated Event
----@field attack_started Event
----@field attack_finished Event
-local BossEvents = {}
-
----@class BossAttackEvents
----@field initiated Event
----@field started Event
----@field finished Event
----@field completed Event
-local BossAttackEvents = {}
 
 ---@class EnemyEvents
 ---@field killed Event
@@ -362,7 +350,7 @@ function DialogActor:scale_to(x, y, ticks, easing) end
 function DialogActor:shake(intensity, ticks) end
 
 ---remove the actor
-function DialogActor::remove() end
+function DialogActor:remove() end
 
 ---@class DialogOpts
 ---@field timeout? integer max ticks before continuing
@@ -423,3 +411,261 @@ function Dialog:show(ticks) end
 ---destroy the dialog. yields until fadeout finishes unless `wait == false`
 ---@param wait? boolean
 function Dialog:close(wait) end
+
+---@alias Difficulty "easy" | "normal" | "hard" | "lunatic" | "extra" | "phantom"
+
+---@class BossEvents
+---@field defeated Event signaled on boss defeat
+---@field attack_started Event signaled when an attack starts
+---@field attack_finished Event siganled when an attack ends
+local BossEvents = {}
+
+---@class BossUnitEvents
+---@field defeated Event signaled when the unit is defeated
+---@field damaged Event signaled when the unit takes damage
+local BossUnitEvents = {}
+
+---@class BossAttackEvents
+---@field initiated Event signaled when an attack starts (before the start delay)
+---@field started Event signaled when an attack runs (after the start delay)
+---@field finished Event signaled when an attack ends (hp/timer is 0)
+---@field completed Event signaled when an attack ends (after the end delay)
+local BossAttackEvents = {}
+
+---@class BossNonSpellArgs
+---@field hp number | table<string, number> hp for the units, using num sets it for all
+---@field timeout number duration in seconds
+---@field task fun(boss: Boss, spell: BossNonSpell) attack coroutine
+---@field start_delay? integer ticks before the attack starts (default 60)
+---@field end_delay? integer ticks before the attack ends (default 20)
+---@field damage_mult? number override damage multiplier
+---@field bomb_mult? number override bomb multiplier
+---@field clear_bullets? boolean clear bullets at the end (default true) 
+---@field drops? table<string, integer> items droped on finish
+local BossNonSpellArgs = {}
+
+---@class BossNonSpell
+---@field hp number
+---@field max_hp number
+---@field time_left number remaining secs
+---@field events BossAttackEvents
+local BossNonSpell = {}
+
+---@class BossSpellBg
+---@field sprite Sprite | Anim front sprite
+---@field sprite_back? Sprite | Anim back sprite 
+---@field dir Vec2 front sprite movement velocity
+---@field dir_back? Vec2 back sprite movement velocity
+local BossSpellBg = {}
+
+---@alias Boss SpellHp number | table<string, number>
+
+---@class BossSpellArgs
+---@field boss string boss ID
+---@field stage string stage ID
+---@field timeout number duration in seconds
+---@field name string | table<Difficulty, string> lang key for spell name
+---@field hp BossSpellHp | fun(): BossSpellHp hp for the units, using num sets it for all
+---@field task fun(boss: Boss, spell: BossSpell) attack coroutine
+---@field survival? boolean if this spellcard is a survival mode spell
+---@field bgm? string BGM ID to play in spell practice
+---@field difficulties? Difficulty[] difficulties to include this spell (default all minus extra and phantom)
+---@field practice? boolean show in spell practice (default true)
+---@field bonus_base? integer base spellcard capture bonus score
+---@field active_units? string[] units active for this spell
+---@field unit_pos? table<string, Vec2> initial unit positions
+---@field start_delay? integer ticks before the attack starts (default 60)
+---@field end_delay? integer ticks before the attack ends (default 60)
+---@field damage_mult? number override damage multiplier
+---@field bomb_mult? number override bomb multiplier
+---@field bg? BossSpellBg | fun(boss: Boss, attack: BossSpell) spellcard background renderer/sprite
+---@field portrait? Sprite | Anim portrait sprite override
+---@field drops? table<string, integer> items droped on finish
+local BossSpellArgs = {}
+
+---@class BossSpell
+---@field hp number
+---@field max_hp number
+---@field time_left number remaining secs
+---@field events BossAttackEvents
+---@field failed boolean if the player died during the spell
+local BossSpell = {}
+
+---@class BossSpellHandle
+---@field id string namespaced spellcard ID
+local BossSpellHandle = {}
+
+---@class BossArgs
+---@field name string lang key
+---@field desc? string lang key
+---@field sprite Sprite | Anim 
+---@field shot_hitbox number player shot hitbox radius
+---@field hurt_hitbox number player collision hitbox radius
+---@field portrait Sprite | Anim default spellcard portrait
+---@field setup fun(boss: Boss, stage: Stage, ...: any) init hook on spawn
+local BossArgs = {}
+
+---@class BossUnitArgs
+---@field sprite Sprite | Anim unit sprite or anim
+---@field shot_hitbox number player shot hitbox radius
+---@field hurt_hitbox number player collision hitbox radius
+---@field id string unit name
+---@field active? boolean if the unit is active/hittable at spawn
+---@field damage_mult? number
+---@field bomb_mult? number
+local BossUnitArgs = {}
+
+---@class MultiBossArgs
+---@field name string lang key
+---@field desc? string lang key
+---@field units BossUnitArgs[] 1 to 4 units
+---@field setup fun(boss: MultiBoss, stage: Stage, ...: any) init hook on spawn
+local MultiBossArgs = {}
+
+---@class BossUnit
+---@field id string
+---@field index integer
+---@field pos Vec2
+---@field hp number
+---@field max_hp number
+---@field shot_hitbox number
+---@field hurt_hitbox number
+---@field damage_mult number
+---@field bomb_mult number
+---@field invuln_ticks integer
+---@field active boolean
+---@field events BossUnitEvents
+local BossUnit = {}
+
+---@return boolean
+function BossUnit:is_alive() end
+
+---@param sprite Sprite | Anim
+function BossUnit:set_sprite(sprite) end
+
+---@param move MoveParams
+function BossUnit:set_movement(move) end
+
+---@param dist number
+---@param bounds? Rect 
+---@param attraction? number
+function BossUnit:wander(dist, bounds, attraction) end
+
+---@class MultiBoss
+---@field units BossUnit[]
+---@field current_attack? BossSpell|BossNonSpell|Task
+---@field failed_spells integer
+---@field events BossEvents
+local MultiBoss = {}
+
+---get an unit by index or string id
+---@param id_or_idx integer | string
+---@return BossUnit
+function MultiBoss:unit(id_or_idx) end
+
+---enqueue a nonspell attack
+---@param args BossNonSpellArgs
+---@return BossNonSpell
+function MultiBoss:enqueue_nonspell(args) end
+
+---enqueue a spellcard attack
+---@param id BossSpellHandle | string
+---@return BossSpell
+function MultiBoss:enqueue_spell(id) end
+
+--enqueue a task in the attack queue
+---@param task fun(boss: MultiBoss) task function
+function MultiBoss:enqueue_task(task) end
+
+---start running queued attacks
+function MultiBoss:engage() end
+
+---end the currently active attack
+function MultiBoss:finish_attack() end
+
+---clear the attack queue
+function MultiBoss:clear_attacks() end
+
+---defeat the boss immediately
+function MultiBoss:kill() end
+
+---@return boolean
+function MultiBoss:is_alive() end
+
+---@class Boss
+---@field pos Vec2
+---@field hp number
+---@field max_hp number
+---@field current_attack? BossSpell|BossNonSpell|Task
+---@field failed_spells integer
+---@field events BossEvents
+local Boss = {}
+
+---enqueue a nonspell attack
+---@param args BossNonSpellArgs
+---@return BossNonSpell
+function Boss:enqueue_nonspell(args) end
+
+---enqueue a spellcard attack
+---@param id BossSpellHandle | string
+---@return BossSpell
+function Boss:enqueue_spell(id) end
+
+--enqueue a task in the attack queue
+---@param task fun(boss: Boss) task function
+function Boss:enqueue_task(task) end
+
+---start running queued attacks
+function Boss:engage() end
+
+---end the currently active attack
+function Boss:finish_attack() end
+
+---clear the attack queue
+function Boss:clear_attacks() end
+
+---defeat the boss immediately
+function Boss:kill() end
+
+---@return boolean
+function Boss:is_alive() end
+
+---@param move MoveParams
+function Boss:set_movement(move) end
+
+---@param dist number
+---@param bounds? Rect 
+---@param attraction? number
+function Boss:wander(dist, bounds, attraction) end
+
+---register a boss type
+---@param id string
+---@param args BossArgs
+function kawa.register_boss(id, args) end
+
+---register a boss type, multiboss overload
+---@param id string
+---@param args MultiBossArgs
+function kawa.register_multiboss(id, args) end
+
+---register a boss spellcard
+---@param id string
+---@param args BossSpellargs
+---@return BossSpellHandle
+function kawa.register_spellcard(id, args) end
+
+---spawn a registered boss on the stage
+---@param id string
+---@param ... any forwarded to the setup hook
+---@return Boss|MultiBoss
+function Stage:spawn_boss(id, ...) end
+
+---return a number according to the current difficulty
+---@param easy? number return on easy modo
+---@param normal? number return on normal modo
+---@param hard? number return on hard modo
+---@param lunatic? number return on lunatic modo
+---@param extra? number return on extra stage
+---@param phantom? number return on phantom stage
+---@return number
+function kawa.difficulty_value(easy, normal, hard, lunatic, extra, phantom) end
