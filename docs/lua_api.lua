@@ -25,11 +25,14 @@ function Event:cancel() end
 ---@return boolean
 function Event:is_signaled() end
 
+---create a custom event
+function kawa.event_create() end
 
 ---@class TaskEvents
 ---@field finished Event signaled/cancelled when the task exits/is aborted
 local TaskEvents = {}
 
+---@class Task
 ---@field events TaskEvents
 ---@field name string optional label
 local Task = {}
@@ -138,7 +141,7 @@ function kawa.task_wait_secs(secs) end
 ---wait for `event` to be signaled/cancelled, with optional timeout (in ticks)
 ---@param event Event
 ---@param timeout? integer
----@return WaitStatus status, integer, ticks_waited, ...
+---@return WaitStatus status, integer ticks_waited, ...
 function kawa.task_wait_for(event, timeout) end
 
 ---same as task_wait_event but returns immediately with if already signaled
@@ -149,7 +152,7 @@ function kawa.task_wait_once(event, timeout) end
 
 ---wait for `event`. cancel the current task if the event is cancelled.
 ---@param event Event
----@¶eturn integer ticks_waited, ...
+---@return integer ticks_waited, ...
 function kawa.task_wait_or_die(event) end
 
 ---wait until `other` finishes. alias for task_wait_once(other.events.finished)
@@ -242,3 +245,181 @@ local Anim = {}
 
 ---@class Sprite
 local Sprite = {}
+
+
+---@alias Easing
+---| "linear"
+---| "in_quad" | "out_quad" | "in_out_quad"
+---| "in_cubic" | "out_cubic" | "in_out_cubic"
+---| "in_sine" | "out_sine" | "in_out_sine"
+---| "in_back" | "out_back" | "in_out_back"
+
+---@alias DialogSide "left" | "right"
+
+---@alias PortraitTransition "instant" | "crossfade" | "slide"
+
+---@class Vec2
+---@field x number
+---@field y number
+local Vec2 = {}
+
+---@class Font
+local Font = {}
+
+---@class DialogEvents
+---@field skip_requested Event signaled when the player confirms
+---@field fadeout_began Event signaled when dialog:close() starts
+---@field fadeout_ended Event signaled when the dialog closes
+local DialogEvents = {}
+
+---@class DialogStyle
+---@field font? Font dialog font
+---@field box_sprite? Sprite speech box background sprite
+---@field box_pos? Vec2 speech box position
+---@field text_color? integer default text RGBA color
+---@field text_outline? integer default text outline size
+---@field focus_color? integer RGBA tint for focused actor
+---@field unfocus_color? integer RGBA tint for unfocused actor
+---@field transition_ticks? integer ticks for focus/show/hide lerp
+---@field card_font_title? Font font for presentation card title
+---@field card_font_subtitle? Font font for presentation card subtitle
+---@field draw_box? fun(dialog: Dialog, text: string, actor: DialogActor?, alpha: number) custom box renderer
+---@field draw_card? fun(dialog: Dialog, text: string, subtitle string, side: DialogSide, alpha: number) custom card renderer
+local DialogStyle = {}
+
+---@class DialogActorArgs
+---@field side DialogSide
+---@field sprite Sprite | Anim initial sprite or anim
+---@field visible? boolean default true
+---@field pos? Vec2 actor anchor position
+---@field offset? Vec2 offset relative to the anchor position
+---@field scale? Vec2 actor scale
+---@field speech_color? integer RGBA color for this actor text
+local DialogActorArgs = {}
+
+---@class ActorLerpOpts
+---@field ticks integer duration
+---@field easing? Easing lerp easing, linear by default
+---@field pos? Vec2 target position
+---@field scale? Vec2 target scale
+---@field rot? number target rotation (rads)
+---@field alpha? number target opacity (0..1)
+---@field color? integer target RGBA colo
+local ActorLerpOpts = {}
+
+---@class DialogActor
+---@field side DialogSide
+---@field pos Vec2
+---@field scale Vec2
+---@field rot number (rads)
+---@field alpha number
+---@field color integer
+---@field focused boolean 
+local DialogActor = {}
+
+---swap sprite with an optional transition
+---@param sprite Sprite | Anim
+---@param transition? PortraitTransition
+---@param ticks? integer
+function DialogActor:set_sprite(sprite, transition, ticks) end
+
+---show the actor with optional easing
+---@param ticks? integer
+---@param easing? Easing
+function DialogActor:show(ticks, easing) end
+
+---hide the actor with optional easing
+---@param ticks? integer
+---@param easing? Easing
+function DialogActor:hide(ticks, easing) end
+
+---interpolate actor properties. non-blocking, returns a Task.
+---@param opts ActorLerpOpts
+---@return Task
+function DialogActor:transition(opts) end
+
+---alias for DialogActor:transition()
+---@param x number
+---@param y number
+---@param ticks integer 
+---@param easing? Easing
+---@return Task
+function DialogActor:move_to(x, y, ticks, easing) end
+
+---alias for DialogActor:transition()
+---@param sx number
+---@param sy number
+---@param ticks integer 
+---@param easing? Easing 
+---@return Task
+function DialogActor:scale_to(x, y, ticks, easing) end
+
+
+---shake the actor. non-blocking, returns a Task.
+---@param intensity number
+---@param ticks integer
+---@return Task
+function DialogActor:shake(intensity, ticks) end
+
+---remove the actor
+function DialogActor::remove() end
+
+---@class DialogOpts
+---@field timeout? integer max ticks before continuing
+---@field skippable? boolean allow player skipping
+---@field auto_focus? boolean focus speaking actor
+---@field color? integer override text color for this line
+---@field write_cps? number chars written per second
+local DialogOpts = {}
+
+---@class DialogCardOpts
+---@field side? DialogSide
+---@field duration? integer
+---@field color? integer text color
+local DialogCardOpts = {}
+
+---@class Dialog
+---@field events DialogEvents
+local Dialog = {}
+
+---create and start a dialog
+---@param style? DialogStyle
+---@return Dialog
+function kawa.dialog_begin(style) end
+
+---check if a dialog is active on the stage
+---@return boolean
+function kawa.dialog_is_active() end
+
+---add an actor
+---@param args DialogActorArgs
+---@return DialogActor
+function Dialog:add_actor(args) end
+
+---display a dialog and yield until confirmed/timed out.
+---@param text string text to show
+---@param actor? DialogActor
+---@param opts? DialogOpts
+---@return WaitStatus
+function Dialog:say(text, actor, opts) end
+
+---display a character presentation card. non-blocking.
+---@param title string
+---@param subtitle string
+---@param opts? DialogCardOpts
+function Dialog:show_card(title, subtitle, opts) end
+
+---clear the speech box and keep the actors on screen
+function Dialog:clear_text() end
+
+---hide the dialog UI without closing it
+---@param ticks? integer
+function Dialog:hide(ticks) end
+
+---reopen dialog UI
+---@param ticks? integer
+function Dialog:show(ticks) end
+
+---destroy the dialog. yields until fadeout finishes unless `wait == false`
+---@param wait? boolean
+function Dialog:close(wait) end

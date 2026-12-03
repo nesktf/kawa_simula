@@ -92,75 +92,39 @@ kawa.register_player_character("marisa", {
   },
 })
 
-local function boss_dialog(stage)
-  -- TODO: define API for this
-  local focused = 0xFFFFFFFF
-  local unfocused = 0xFFFFFF7F
-  local portraits = {
-    stage:spawn_sprite {
-      sprite = kawa.find_sprite("marisa_p"),
-      pos = { x = -100, y = 0 },
-      scale = { x = -1, y = 1 }, -- flip horizontally
-      color = focused,
-    },
-    stage:spawn_sprite {
-      sprite = kawa.find_sprite("reimu_p"),
-      pos = { x = 100, y = 0 },
-      color = unfocused,
-    },
+local function boss_dialog(on_pause, on_resume)
+  local dlg = kawa.dialog_begin()
+  local mari = dlg:add_actor{
+    side = "left",
+    sprite = kawa.find_sprite("marisa_p"),
+    scale = { x = -1, y = 1 },
+  }
+  local remu = dlg:add_actor {
+    side = "right",
+    sprite = kawa.find_sprite("reimu_p"),
+    visible = false,
   }
 
-  local txt = kawa:spawn_text {
-    text = kawa.translate("stage0.dialog1"),
-    font = kawa.find_font("IzayoiMonospaced"),
-    pos = { x = 0, y = -100 },
-  }
-  local bubble = stage:spawn_sprite {
-    sprite = kawa.find_sprite("dialog_bg"),
-    pos = { x = 0, y = -100 },
-  }
-  kawa.coro_wait_event("input_next", kawa.secs_to_ticks(5))
+  dlg:say(kawa.translate("stage0.dialog1"), mari)
 
-  txt:set_text(kawa.translate("stage0.dialog2"))
-  portraits[1].color = unfocused
-  portraits[2].color = focused
-  kawa.coro_wait_event("input_next", kawa.secs_to_ticks(5))
+  remu:show()
+  dlg:show_card(kawa.translate("boss.reimu.name"), kawa.translate("boss.reimu.desc"))
+  dlg:say(kawa.translate("stage0.dialog2"), remu)
+  dlg:say(kawa.translate("stage0.dialog3"), mari)
 
-  txt:set_text(kawa.translate("stage0.dialog3"))
-  portraits[1].color = focused
-  portraits[2].color = unfocused
-  kawa.coro_wait_event("input_next", kawa.secs_to_ticks(5))
+  dlg:hide()
+  on_pause:signal()
+  kawa.task_wait_for(on_resume)
+  dlg:show()
 
-  txt:hide()
-  bubble:hide()
-  portraits[1]:hide()
-  portraits[2]:hide()
-  kawa.coro_yield()
+  dlg:say(kawa.translate("stage0.dialog4"), mari)
+  remu:set_sprite(kawa.find_sprite("cirno_p"), "crossfade", 10)
+  reimu:shake(6, 15)
+  dlg:show_card(kawa.translate("boss.cirno.name"), kawa.translate("boss.cirno.desc"), remu)
+  dlg:say(kawa.translate("stage0.dialog5"), remu)
 
-  txt:set_text(kawa.translate("stage0.dialog4"))
-  portraits[1].color = focused
-  portraits[2].color = unfocused
-  txt:show()
-  bubble:show()
-  portraits[1]:show()
-  portraits[2]:show()
-  kawa.coro_wait_event("input_next", kawa.secs_to_ticks(5))
-
-  txt:set_text(kawa.translate("stage0.dialog5"))
-  portraits[2]:set_sprite(kawa.find_sprite("cirno_p"))
-  portraits[1].color = unfocused
-  portraits[2].color = focused
-  kawa.coro_wait_event("input_next", kawa.secs_to_ticks(5))
-
-  txt:set_text(kawa.translate("stage0.dialog6"))
-  portraits[1].color = focused
-  portraits[2].color = unfocused
-  kawa.coro_wait_event("input_next", kawa.secs_to_ticks(5))
-
-  txt:kill()
-  bubble:kill()
-  portraits[1]:kill()
-  portraits[2]:kill()
+  dlg:say(kawa.translate("stage0.dialog6"), mari)
+  dlg:close()
 end
 
 local stage0 = kawa.register_stage("test_stage", {
@@ -179,13 +143,18 @@ local stage0 = kawa.register_stage("test_stage", {
     kawa.task_wait_secs(2)
 
     local boss = stage:spawn_boss("reimu", stage, { x = 0, y = -200 })
-    local dialog = kawa.spawn_subtask(boss_dialog)
-    kawa.task_wait_for(dialog, stage)
+
+    local dlg_resume = kawa.event_create()
+    local dlg_paused = kawa.event_create()
+    local dialog = kawa.spawn_subtask(boss_dialog, dlg_resume, dlg_paused)
+    kawa.task_wait_once(dlg_paused)
 
     boss:engage()
     local _, fight_ticks = kawa.task_wait_once(boss.events.defeated)
     kawa.log_info(string.format("Boss defeated in %i ticks", fight_ticks))
-    kawa.task_wait_for(dialog, stage)
+
+    dlg_resume:signal()
+    kawa.task_wait_other(dialog)
   end,
 })
 
