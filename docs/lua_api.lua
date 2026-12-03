@@ -4,6 +4,124 @@
 ---@class kawa
 kawa = {}
 
+---@class Vec2
+---@field x number
+---@field y number
+---@field real number alias to x
+---@field imag number alias to y
+local Vec2 = {}
+
+---@alias Cmplx Vec2
+
+---@param x number
+---@param y number
+---@return Vec2
+function kawa.vec2(x, y) end
+
+---@param r number
+---@param angle number
+---@return Cmplx
+function kawa.polar(r, angle) end
+
+---angle in radians from `a` to `b`
+---@param a Vec2
+---@param b Vec2
+function kawa.angle_to(a, b) end
+
+---@class MoveParams
+local MoveParams = {}
+
+---@param x number
+---@param y number
+---@return MoveParams
+function MoveParams:set_vel(x, y) end
+
+---@param x number
+---@param y number
+---@return MoveParams
+function MoveParams:set_acc(x, y) end
+
+---@param ret number | Vec2 scalar damping or cmplx multiplier for spiraling
+---@return MoveParams
+function MoveParams:set_retention(ret) end
+
+---@param target Vec2
+---@param attr number | Vec2
+---@param exp? number default 1.0
+---@return MoveParams
+function MoveParams:set_attraction(target, attr, exp) end
+
+---@class MoveParamsOpts
+---@field vel? Vec2
+---@field acc? Vec2
+---@field ret? number | Vec2 default 1.0
+---@field attr? number | Vec2
+---@field attr_point? Vec2
+---@field attr_exp ? number default 1.0
+
+---construct a custom MoveParams
+---@param opts MoveParamOpts
+---@return MoveParams
+function kawa.ent_move(opts) end
+
+---constant velocity
+---@overload fun(vel: Vec2): MoveParams
+---@param vx number
+---@param vy number
+---@return MoveParams
+function kawa.ent_move_linear(vx, vy) end
+
+---starting velocity with constant acceleration
+---@param vel Vec2
+---@param acc Vec2
+---@return MoveParams
+function kawa.ent_move_acel(vel, acc) end
+
+---decelerate smoothly (apply ret each tick)
+---@param vel Vec2
+---@param ret number | Cmplx 
+---@return MoveParams
+function kawa.ent_move_damp(vel, ret) end
+
+---asymptotically approach `vel1` from `vel0` using retention `ret`
+---@param vel0 Vec2
+---@param vel1 Vec2
+---@param ret number | Cmplx
+---@return MoveParams
+function kawa.ent_move_lerp(vel, ret, ret) end
+
+---asymptotically approach `vel1` from `vel0` with halflife `hl` (in ticks)
+---@param vel0 Vec2
+---@param vel1 Vec2
+---@param hl number
+---@return MoveParams
+function kawa.ent_move_lerp_hl(vel, ret, hl) end
+
+---bullet burst, starts at `vel*(1+boost)` and settles to `vel`
+---@param vel Vec2
+---@param boost number
+---@return MoveParams
+function kawa.ent_move_lerp_boost(vel, boost) end
+
+---spring attraction toward `target`.
+---@param target Vec2
+---@param vel Vec2
+---@param attr number | Cmplx
+---@param ret? number | Cmplx default 0
+---@param exp? number default 1.0
+---@return MoveParams
+function kawa.ent_move_to(target, vel, attr, ret, exp) end
+
+---same as ent_move_to pre-stepped 1 tick from `origin`
+---@param origin Vec2
+---@param target Vec2
+---@param vel Vec2
+---@param attr number | Cmplx
+---@param ret? number | Cmplx default 0
+---@param exp? number default 1.0
+---@return MoveParams
+function kawa.ent_move_from_to(origin, target, vel, attr, ret, exp) end
+
 ---@alias TaskStatus "running" | "suspended" | "dead"
 ---@alias WaitStatus "signaled" | "canceled" | "timeout"
 
@@ -245,11 +363,6 @@ local Sprite = {}
 ---@alias DialogSide "left" | "right"
 
 ---@alias PortraitTransition "instant" | "crossfade" | "slide"
-
----@class Vec2
----@field x number
----@field y number
-local Vec2 = {}
 
 ---@class Font
 local Font = {}
