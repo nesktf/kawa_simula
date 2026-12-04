@@ -300,15 +300,204 @@ function kawa.task_bind(entity) end
 ---@param fn fun(canceled: boolean)
 function kawa.task_defer(fn) end
 
+---@class Stage
+local Stage = {}
+
 ---@class EnemyEvents
 ---@field killed Event
 local EnemyEvents = {}
 
+---@alias BlendMode "alpha" | "add" | "multiply"
+
 ---@class LaserEvents
----@field killed Event
+---@field killed Event signaled when the laser is destroyed
+---@field cleared Event signaled when the laser is cleared by some stage event
+---@field activated Event signaled when the colision turns active
 local LaserEvents = {}
 
----@alias BlendMode "alpha" | "add" | "multiply"
+---@class LaserFlags
+---@field no_clear? boolean immune to normal clears
+---@field no_graze? boolean cannot be grazed
+---@field no_collision? boolean disable collision
+---@field no_clear_bonus? boolean don't spawn items along the beam on clear
+local LaserFlags = {}
+
+---@class LaserClearOpts
+---@field pos? Vec2 center of clear area, omit for whole screen
+---@field radius? number radius of clear area
+---@field to_items? boolean spawn items along cleared segments (default true)
+---@field force? boolean clear even if `flags.no_clear` is set (default false)
+local LaserClearOpts = {}
+
+---@class LaserLineArgs
+---@field pos Vec2 start point A
+---@field target Vec2 end point
+---@field width number active beam width
+---@field charge_ticks integer warning line duration before collision activates
+---@field duration_ticks integer total lifetime in ticks (including charge)
+---@field color integer RGBA color
+---@field width_exponent? number 0 = flat, 1 = tapered ends (default 1.0)
+---@field blend? BlendMode default "add"
+---@field flags? LaserFlags
+---@field task? fun(laser: LaserLine) task bound to this laser
+local LaserLineArgs = {}
+
+---@class LaserLine
+---@field pos Vec2
+---@field width number
+---@field color integer
+---@field collision_active boolean
+---@field age integer
+---@field events LaserEvents
+local LaserLine = {}
+
+---@param a Vec2
+---@param b Vec2
+function LaserLine:set_endpoints(a, b) end
+
+---update beam by origin, angle (rads), and optional length
+---@param pos Vec2
+---@param angle number
+---@param length? number
+function LaserLine:set_pos_angle(pos, angle, length) end
+
+---@param to_item? boolean default true
+function LaserLine:clear(to_item) end
+
+function LaserLine:kill() end
+
+---@return boolean
+function LaserLine:is_alive() end
+
+---@class CurvyLaserArgs
+---@field pos Vec2 initial head position
+---@field movement MoveParams head movement state
+---@field length_ticks integer trail length
+---@field duration_ticks integer total lifetime in ticks (deathtime)
+---@field width number beam width
+---@field color integer RGBA color
+---@field width_exponent? number default 1.0
+---@field blend? BlendMode default "add"
+---@field flags? LaserFlags
+---@field task? fun(laser: CurvyLaser) task bound to this laser
+local CurvyLaserArgs = {}
+
+---@class CurvyLaser
+---@field pos Vec2 current head position
+---@field width number
+---@field color integer
+---@field collision_active boolean
+---@field age integer
+---@field events LaserEvents
+local CurvyLaser = {}
+
+---change head movement
+---@param move MoveParams
+function CurvyLaser:set_movement(move) end
+
+---@param to_item? boolean default true
+function CurvyLaser:clear(to_item) end
+
+function CurvyLaser:kill() end
+
+---@return boolean
+function CurvyLaser:is_alive() end
+
+---@class LaserRule
+local LaserRule = {}
+
+---pos(t) = origin + vel *  t
+---@param vel Vec2
+---@return LaserRule
+function kawa.laser_rule_linear(vel) end
+
+---pos(t) = origin + vel * t + 0.5 * acc * t^2
+---@param vel Vec2
+---@param acc Vec2
+---@return LaserRule
+function kawa.laser_rule_accel(vel) end
+
+---sine laser algon `vel` with perpendicular `amplitude`
+---@param vel Vec2
+---@param amplitude Vec2
+---@param freq number
+---@param phase? number default 0
+---@return LaserRule
+function kawa.laser_rule_sine(vel, amplitude, freq, phase) end
+
+---sine laser with aplitude that grows linearly with `t`
+---@param vel Vec2
+---@param amplitude number
+---@param freq number
+---@param phase? number default 0
+---@return LaserRule
+function kawa.laser_rule_sine_expanding(vel, amplitude, freq, phase) end
+
+---spiral around origin
+---@param radius Vec2
+---@param turn_speed number rad/tick
+---@param time_ofs? number default 0
+---@return LaserRule
+function kawa.laser_rule_arc(radius, turn_speed, time_ofs) end
+
+---custom parametric curve
+---@param fn fun(t: number): Vec2
+---@return LaserRule
+function kawa.laser_rule(fn) end
+
+---@class ParametricLaserArgs
+---@field pos Vec2 curve origin
+---@field rule LaserRule parametric curve rule
+---@field timespan number window length along curve
+---@field duration_ticks integer total lifetime in ticks (deathtime)
+---@field width number beam width
+---@field color integer RGBA color
+---@field speed? number window advance rate (default 1.0)
+---@field timeshift? number starting time offset (default 0.0)
+---@field width_exponent? number default 1.0
+---@field blend? BlendMode default "add"
+---@field flags? LaserFlags
+---@field task? fun(laser: ParametricLaser) task bound to this laser
+local ParametricLaserArgs = {}
+
+---@class ParametricLaser
+---@field pos Vec2
+---@field width number
+---@field speed number
+---@field timeshift number
+---@field color integer
+---@field collision_active boolean
+---@field age integer
+---@field events LaserEvents
+local ParametricLaser = {}
+
+---sample world position along the curve at `t`
+---@param t number
+---@return Vec2
+function ParametricLaser:pos_at(t) end
+
+---@param to_item? boolean default true
+function ParametricLaser:clear(to_item) end
+
+function ParametricLaser:kill() end
+
+---@return boolean
+function ParametricLaser:is_alive() end
+
+---@param args LaserLineArgs
+---@return LaserLine
+function Stage:spawn_laser_line(args) end
+
+---@param args CurvyLaserArgs
+---@return CurvyLaser
+function Stage:spawn_laser_curvy(args) end
+
+---@param args ParametricLaserArgs
+---@return ParametricLaser
+function Stage:spawn_laser_parametric(args) end
+
+---@param opts? LaserClearOpts
+function Stage:clear_lasers(opts) end
 
 ---@class ProjectileEvents 
 ---@field killed Event signaled when the projectile is destroyed
@@ -401,9 +590,6 @@ function Stage:clear_projs(opts) end
 ---@field pause Event
 ---@field resume Event
 local StageEvents = {}
-
----@class Stage
-local Stage = {}
 
 ---returns the current stage handle
 ---@return Stage
