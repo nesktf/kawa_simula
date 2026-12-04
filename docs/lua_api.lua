@@ -308,9 +308,91 @@ local EnemyEvents = {}
 ---@field killed Event
 local LaserEvents = {}
 
+---@alias BlendMode "alpha" | "add" | "multiply"
+
 ---@class ProjectileEvents 
----@field killed Event
+---@field killed Event signaled when the projectile is destroyed
+---@field cleared Event signaled when the projectile is cleared by some stage event
 local ProjectileEvents = {}
+
+---@class ProjFlags
+---@field manual_angle? boolean don't auto rotate to velocity direction
+---@field no_clear? boolean ignore normal bullet clears
+---@field no_graze? boolean cannot be grazed
+---@field no_collision? boolean disable collision detection
+---@field no_auto_remove? boolean don't despawn when leaving viewport
+---@field indestructible? boolean survives hitting its target
+---@field no_spawn_effect? boolean skip spawn flare/fade
+---@field no_clear_effect? boolean skip clear VFX
+---@field no_clear_bonus? boolean don't convert into cancel item on clear
+local ProjFlags = {}
+
+---@class ProjArgs
+---@field sprite Sprite | Anim
+---@field pos Vec2
+---@field movement MoveParams
+---@field color? integer RGBA tint
+---@field scale? number | Vec2 default 1.0
+---@field rot? number initial angle in radians
+---@field ang_speed? number angular velocity (rad/tick)
+---@field hitbox? number | Vec2 collision radius/elliptical Vec2
+---@field graze_size? number | Vec2 graze radius override
+---@field blend? BlendMode default "alpha"
+---@field layer? integer draw layer override
+---@field spawn_delay? integer ticks of spawn fade before hitbox activates
+---@field timeout? integer auto-despawn after N ticks
+---@field offscreen_margin? number distance outside viewport before auto-remove
+---@field flags? ProjFlags
+---@field task? fun(proj: Projectile) task bound to this projectile
+local ProjArgs = {}
+
+---@class ProjClearOpts
+---@field pos? Vec2 center of clear area, omit for whole screen
+---@field radius? number radius of clear area
+---@field to_items? boolean convert cleared bullets into items (default true)
+---@field force? boolean clear even if `flags.no_clear` is set (default false)
+local ProjClearOpts = {}
+
+---@class Projectile
+---@field pos Vec2
+---@field scale Vec2
+---@field rot number
+---@field ang_speed number
+---@field color integer
+---@field age integer ticks alive
+---@field events ProjectileEvents
+local Projectile = {}
+
+---@param move MoveParams
+function Projectile:set_movement(move) end
+
+---@param sprite Sprite | Anim
+function Projectile:set_sprite(sprite) end
+
+---remove projectile with clear VFX and item
+---@param to_item? boolean default true
+function Projectile:clear(to_item) end
+
+---remove this projectile without any effects
+function Projectile:kill() end
+
+---@return boolean
+function Projectile:is_alive() end
+
+---spawn a single projectile
+---@param args ProjArgs
+---@return Projectile
+function Stage:spawn_proj(args) end
+
+---spawn `count` enemy projectiles using callback `spawner(n)` (1..count).
+---@param count integer
+---@param spawner fun(n: integer): ProjArgs
+---@return Projectile[]
+function Stage:spawn_proj_n(count, spawner) end
+
+---clear enemy projectiles on the stage.
+---@param opts? ProjClearOpts
+function Stage:clear_projs(opts) end
 
 ---@class StageEvents
 ---@field input_confirm Event
