@@ -26,6 +26,7 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 set(SOURCE_FILES
   "${SRC_DIR}/main.cpp"
   "${SRC_DIR}/game.cpp"
+  "${SRC_DIR}/util/io.cpp"
   "${SRC_DIR}/entity/registry.cpp"
   "${SRC_DIR}/entity/player_entity.cpp"
   "${SRC_DIR}/stage/entity_manager.cpp"
@@ -112,6 +113,22 @@ list(APPEND LIB_SOURCES "${LIB_DIR}/glad/src/glad.c")
 # chimatools
 add_subdirectory("${LIB_DIR}/chimatools")
 list(APPEND LIB_LINK chimatools)
+
+# zzip
+pkg_search_module(ZZIP REQUIRED zziplib)
+list(APPEND LIB_INCLUDE ${ZZIP_INCLUDE_DIRS})
+list(APPEND LIB_LINK ${ZZIP_LIBRARIES})
+
+# openal
+pkg_search_module(OPENAL REQUIRED openal)
+list(APPEND LIB_INCLUDE ${OPENAL_INCLUDE_DIRS})
+list(APPEND LIB_LINK ${OPENAL_LIBRARIES})
+
+# dr_libs
+list(APPEND LIB_INCLUDE "${LIB_DIR}/dr_libs/include")
+
+# stb
+list(APPEND LIB_INCLUDE "${LIB_DIR}/stb/include")
 
 add_executable(${PROJECT_NAME} ${SOURCE_FILES} ${LIB_SOURCES})
 target_include_directories(${PROJECT_NAME} PUBLIC lib src ${LIB_INCLUDE})
