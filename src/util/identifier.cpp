@@ -1,4 +1,4 @@
-#include "entity/identifier.hpp"
+#include "util/identifier.hpp"
 
 namespace kawa {
 
@@ -24,7 +24,6 @@ SvExpect<NamespacedKey> NamespacedKey::parse(std::string_view str) {
   }
 
   const auto colon = str.find(':');
-
   if (colon == std::string_view::npos) {
     return {unexpect, "Namespace cannot be empty"};
   }
@@ -47,8 +46,8 @@ SvExpect<NamespacedKey> NamespacedKey::parse(std::string_view str) {
   }
 
   const auto check_name = [](char c) -> bool {
-    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '/' ||
-           c == '.';
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+           c == '_' || c == '-' || c == '/' || c == '.';
   };
   for (char c : name) {
     if (!check_name(c)) {
@@ -59,19 +58,45 @@ SvExpect<NamespacedKey> NamespacedKey::parse(std::string_view str) {
   return of(ns, name);
 }
 
+SvExpect<NamespacedKey> NamespacedKey::resolve(std::string_view str, std::string_view default_ns) {
+  if (str.empty()) {
+    return {unexpect, "Identifier string is empty"};
+  }
+  if (str.find(':') != std::string_view::npos) {
+    return parse(str);
+  }
+  if (default_ns.empty()) {
+    return {unexpect, "Namespace cannot be empty"};
+  }
+  if (default_ns.size() + 1 + str.size() >= MAX_KEY_LENGTH) {
+    return {unexpect, "Identifier string exceeds max length"};
+  }
+  auto combined = KeyString::from_view(default_ns);
+  combined.append(":");
+  combined.append(str);
+  return parse(combined.as_view());
+}
+
 NamespacedKey NamespacedKey::of(std::string_view namespace_str, std::string_view name_str) {
   kawa_assert(!namespace_str.empty() && !name_str.empty());
 
   // colon + null terminator
-  kawa_assert(namespace_str.size() + 1 + name_str.size() + 1 < MAX_KEY_LENGTH);
+  kawa_assert(namespace_str.size() + 1 + name_str.size() < MAX_KEY_LENGTH);
 
   auto key = KeyString::from_view(namespace_str);
   auto colon_pos = static_cast<u8>(namespace_str.size());
   key.append(":");
   key.append(name_str);
 
-  // fnv1a hash
   return {create_t(), key, colon_pos, fnv1_hash(key.as_view())};
+}
+
+SvExpect<LangKey> LangKey::parse(std::string_view str) {
+  // TODO
+}
+
+LangKey LangKey::of(std::string_view namespace_str, std::string_view value_str) {
+  // TODO
 }
 
 } // namespace kawa

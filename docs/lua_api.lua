@@ -1128,9 +1128,9 @@ local BossSpellBg = {}
 ---@class BossSpellArgs
 ---@field boss string boss ID
 ---@field stage string stage ID
----@field timeout number duration in seconds
+---@field timeout integer duration in seconds
 ---@field name string | table<Difficulty, string> lang key for spell name
----@field hp BossSpellHp | fun(): BossSpellHp hp for the units, using num sets it for all
+---@field hp BossSpellHp | fun(idx: number): BossSpellHp hp for the units, using num sets it for all
 ---@field task fun(boss: Boss | MultiBoss, spell: BossSpell) attack coroutine
 ---@field survival? boolean if this spellcard is a survival mode spell
 ---@field bgm? string BGM ID to play in spell practice

@@ -25,17 +25,16 @@ public:
 public:
   constexpr static InlineString from_view(std::string_view src) {
     InlineString str{};
+    const size_t clamped = std::min(src.size(), MaxSize - 1);
     if (!std::is_constant_evaluated()) {
-      // ntvb_assert(src.size() < MaxSize - 1, "String is too big");
-      memcpy(str._data, src.data(), std::min(src.size(), MaxSize - 1));
+      memcpy(str._data, src.data(), clamped);
     } else {
-      for (size_t i = 0; i < src.size() && i < MaxSize - 1; ++i) {
+      for (size_t i = 0; i < clamped; ++i) {
         str._data[i] = src[i];
       }
     }
-    // Note: String is null terminated!!!!
-    str._data[MaxSize - 1] = '\0';
-    str._size = src.size();
+    str._data[clamped] = '\0';
+    str._size = clamped;
     return str;
   }
 

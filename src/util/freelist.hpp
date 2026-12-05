@@ -210,12 +210,12 @@ public:
 
 public:
   T& operator[](FreelistHandle handle) {
-    ntvb_assert(has(handle));
+    kawa_assert(has(handle));
     return _get_clean(_slots[handle.index]);
   }
 
   const T& operator[](FreelistHandle handle) const {
-    ntvb_assert(has(handle));
+    kawa_assert(has(handle));
     return _get_clean(_slots[handle.index]);
   }
 

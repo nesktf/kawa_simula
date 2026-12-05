@@ -95,7 +95,7 @@ public:
     return _val;
   }
 
-  T&& value() const& {
+  const T& value() const& {
 #ifdef __cpp_exceptions
     if (_val == NullVal) {
       throw ntf::BadOptionalAccess();

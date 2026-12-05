@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core.hpp"
+#include "util/identifier.hpp"
 
 #include <zzip/zzip.h>
 
@@ -10,11 +10,11 @@
 
 namespace kawa {
 
-using LangMap = std::unordered_map<std::string, std::string>;
+using LangMap = std::unordered_map<LangKey, std::string, LangKey::Hash>;
 
 class LangParser {
 public:
-  static size_t parse_file(LangMap& map, std::istream& stream);
+  static size_t parse_file(LangMap& map, std::istream& stream, std::string_view key_prefix = {});
 };
 
 template<typename T>

@@ -21,6 +21,7 @@ public:
 
 public:
   static SvExpect<NamespacedKey> parse(std::string_view str);
+  static SvExpect<NamespacedKey> resolve(std::string_view str, std::string_view default_ns);
   static NamespacedKey of(std::string_view namespace_str, std::string_view name_str);
 
 public:
@@ -28,8 +29,9 @@ public:
       _key(key), _hash(hash), _colon_pos(colon_pos) {}
 
 public:
-  std::string_view key_namespace() const noexcept;
-  std::string_view key_name() const noexcept;
+  std::string_view key_namespace() const noexcept { return _key.as_view().substr(0, _colon_pos); }
+
+  std::string_view key_name() const noexcept { return _key.as_view().substr(_colon_pos + 1); }
 
   std::string_view as_view() const noexcept { return _key.as_view(); }
 
@@ -49,5 +51,103 @@ private:
   u64 _hash;
   u8 _colon_pos;
 };
+
+class LangKey;
+
+class LangKeyView {
+private:
+  friend LangKey;
+
+public:
+  struct Hash {
+    size_t operator()(const LangKeyView& k) const noexcept {
+      return static_cast<size_t>(k.hash());
+    }
+  };
+
+public:
+  explicit LangKeyView(const LangKey& key);
+
+public:
+  u64 hash() const noexcept { return _hash; }
+
+  std::string_view as_str_view() const noexcept { return _str; }
+
+  std::string_view key_namespace() const noexcept { return _str.substr(0, _namespace_pos); }
+
+  std::string_view key_value() const noexcept { return _str.substr(_namespace_pos + 1); }
+
+public:
+  bool operator==(const LangKeyView& other) const noexcept {
+    return _hash == other._hash && as_str_view() == other.as_str_view();
+  }
+
+  bool operator!=(const LangKeyView& other) const noexcept { return !(*this == other); }
+
+  bool operator<(const LangKeyView& other) const noexcept {
+    return as_str_view() < other.as_str_view();
+  }
+
+private:
+  std::string_view _str;
+  u64 _hash;
+  u8 _namespace_pos;
+};
+
+class LangKey {
+private:
+  struct create_t {};
+
+  friend LangKeyView;
+
+public:
+  struct Hash {
+    size_t operator()(const LangKey& k) const noexcept { return static_cast<size_t>(k.hash()); }
+  };
+
+public:
+  static SvExpect<LangKey> parse(std::string_view str);
+  static LangKey of(std::string_view namespace_str, std::string_view value_str);
+
+public:
+  explicit LangKey(LangKeyView view) : _str{view._str}, _namespace_pos(view._namespace_pos) {}
+
+  LangKey(create_t, std::string&& str, u64 hash, u8 namespace_pos) :
+      _str(std::move(str)), _hash(hash), _namespace_pos(namespace_pos) {}
+
+public:
+  u64 hash() const noexcept { return _hash; }
+
+  std::string_view as_str_view() const noexcept { return _str; }
+
+  std::string_view key_namespace() const noexcept {
+    return std::string_view(_str).substr(0, _namespace_pos);
+  }
+
+  std::string_view key_value() const noexcept {
+    return std::string_view(_str).substr(_namespace_pos + 1);
+  }
+
+public:
+  operator LangKeyView() const noexcept { return LangKeyView{*this}; }
+
+  bool operator==(const LangKey& other) const noexcept {
+    return _hash == other._hash && as_str_view() == other.as_str_view();
+  }
+
+  bool operator!=(const LangKey& other) const noexcept { return !(*this == other); }
+
+  bool operator<(const LangKey& other) const noexcept {
+    return as_str_view() < other.as_str_view();
+  }
+
+private:
+  std::string _str;
+  u64 _hash;
+  u8 _namespace_pos;
+};
+
+inline LangKeyView::LangKeyView(const LangKey& key) :
+    _str(key._str), _hash(key._hash), _namespace_pos(key._namespace_pos) {}
 
 } // namespace kawa
