@@ -28,6 +28,16 @@ function kawa.polar(r, angle) end
 ---@param b Vec2
 function kawa.angle_to(a, b) end
 
+---return a number according to the current difficulty
+---@param easy? number return on easy modo
+---@param normal? number return on normal modo
+---@param hard? number return on hard modo
+---@param lunatic? number return on lunatic modo
+---@param extra? number return on extra stage
+---@param phantom? number return on phantom stage
+---@return number
+function kawa.difficulty_value(easy, normal, hard, lunatic, extra, phantom) end
+
 ---@class MoveParams
 local MoveParams = {}
 
@@ -57,7 +67,7 @@ function MoveParams:set_attraction(target, attr, exp) end
 ---@field ret? number | Vec2 default 1.0
 ---@field attr? number | Vec2
 ---@field attr_point? Vec2
----@field attr_exp ? number default 1.0
+---@field attr_exp? number default 1.0
 
 ---construct a custom MoveParams
 ---@param opts MoveParamOpts
@@ -1041,12 +1051,117 @@ function kawa.register_spellcard(id, args) end
 ---@return Boss|MultiBoss
 function Stage:spawn_boss(id, ...) end
 
----return a number according to the current difficulty
----@param easy? number return on easy modo
----@param normal? number return on normal modo
----@param hard? number return on hard modo
----@param lunatic? number return on lunatic modo
----@param extra? number return on extra stage
----@param phantom? number return on phantom stage
----@return number
-function kawa.difficulty_value(easy, normal, hard, lunatic, extra, phantom) end
+---@class PlayerEvents
+---@field shoot Event signaled each tick the player is actively shooting
+---@field bomb_used Event signaled when a bomb activates
+---@field hit Event signaled on lethal hit (in deathbomb window)
+---@field death Event signaled when death is confirmed
+---@field respawn Event signaled when player regains control after death
+---@field focus_changed Event signaled on focus toggle, passes `is_focused: boolean`
+---@field power_changed Event signaled when power changes, passes `new_power, old_power`
+---@field graze Event signaled on graze, passes `pos: Vec2`
+---@field item_collected Event signaled on pickup, passes `item_type: string, value: number`
+local PlayerEvents = {}
+
+---@class PlayerAnims
+---@field idle Sprite | Anim
+---@field left? Sprite | Anim
+---@field right? Sprite | Anim
+---@field idle_to_left? Anim
+---@field idle_to_right? Anim
+local PlayerAnims = {}
+
+---@class PlayerStats
+---@field speed number unfocused move speed in units/tick
+---@field focus_speed number focused move speed in units/tick
+---@field hitbox number lethal collision radius (default 2.5)
+---@field graze_radius? number graze detection radius (default 24)
+---@field pickup_radius? number item magnet radius (default 32)
+---@field poc_line? number Y threshold for point of collection
+---@field deathbomb_ticks? integer grace time after hit in frames (default 8)
+---@field max_power? number default 4.0
+local PlayerStats = {}
+
+---@class ShotTypeArgs
+---@field id string unique identifier
+---@field name string lang key for shot type name
+---@field desc? string lang key for shot type description
+---@field spell_name string lang key for bomb/spellcard name
+---@field bomb_duration? integer default bomb invuln/lock duration in ticks (default 180)
+---@field bomb_portrait? Sprite | Anim bomb cut-in portrait override
+---@field stats? PlayerStats per shot stat overrides
+---@field shot fun(player: Player, stage: Stage) shooting task, triggered while holding shoot
+---@field bomb fun(player: Player, stage: Stage) spellcard task
+---@field setup? fun(player: Player, stage: Stage) stage controller task
+local ShotTypeArgs = {}
+
+---@class PlayerArgs
+---@field name string lang key
+---@field desc? string lang key
+---@field anims PlayerAnims character movement animations
+---@field portrait Sprite | Anim character select / default bomb portrait
+---@field stats PlayerStats base character stats
+---@field shots ShotTypeArgs[] 1 to 8 shot types
+local PlayerArgs = {}
+
+---@class Player
+---@field pos Vec2
+---@field vel Vec2
+---@field focus_delta number smooth 0..1 interpolation (0 = unfocused, 1 = focused)
+---@field is_focused boolean
+---@field is_shooting boolean
+---@field is_bombing boolean
+---@field lives integer
+---@field bombs integer
+---@field power number
+---@field score integer
+---@field graze integer
+---@field invuln_ticks integer
+---@field events PlayerEvents
+local Player = {}
+
+---@param ticks integer
+function Player:set_invuln(ticks) end
+
+---@param amount integer
+function Player:add_score(amount) end
+
+---@param amount number
+function Player:add_power(amount) end
+
+---@return boolean
+function Player:is_alive() end
+
+---register a playable character and shot types
+---@param id string
+---@param args PlayerArgs
+function kawa.register_player(id, args) end
+
+---returns the active player handle on the stage
+---@return Player
+function kawa.current_player() end
+
+---@class ShotArgs
+---@field sprite Sprite | Anim
+---@field pos Vec2
+---@field movement MoveParams
+---@field damage number damage dealt on hit
+---@field color? integer RGBA tint
+---@field scale? number | Vec2 default 1.0
+---@field rot? number
+---@field ang_speed? number
+---@field hitbox? number | Vec2
+---@field blend? BlendMode default "alpha"
+---@field timeout? integer
+---@field flags? ProjFlags
+---@field task? fun(shot: Projectile) shot task
+local ShotArgs = {}
+
+---@param args ShotArgs
+---@return Projectile
+function Stage:spawn_shot(args) end
+
+---@param count integer
+---@param spawner fun(n: integer): ShotArgs
+---@return Projectile[]
+function Stage:spawn_shot_n(count, spawner) end
