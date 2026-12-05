@@ -17,11 +17,16 @@
 #include <string_view>
 #include <vector>
 
-#define KAWA_ENUM_HANDLE(_typename, _null_name, _size_type) \
-  enum _typename : _size_type {                             \
-    _null_name = static_cast<_size_type>(-1),               \
-  };                                                        \
+#define KAWA_NON_NULL_ENUM_HANDLE(_typename, _null_name, _size_type, _null_value) \
+  enum _typename : _size_type {                                                   \
+    _null_name = static_cast<_size_type>(_null_value),                            \
+  };                                                                              \
   using Null##_typename = NullInt<_typename, _null_name>
+
+#define KAWA_ENUM_HANDLE(_typename, _default_name, _size_type, _null_value) \
+  enum _typename : _size_type {                                             \
+    _default_name = static_cast<_size_type>(_null_value),                   \
+  }
 
 namespace kawa {
 
@@ -127,28 +132,6 @@ private:
 template<typename T>
 using NullRef = T*;
 
-constexpr auto missing_texture = []() {
-  Array<u8, 4 * 16 * 16> pixels;
-  for (u32 x = 0; x < 16; x++) {
-    for (u32 y = 0; y < 16; y++) {
-      const u8 a = 0xFF;
-      const u8 g = 0x00;
-      u8 r = 0x00;
-      u8 b = 0x00;
-      if ((x % 2) ^ (y % 2)) {
-        // make magenta
-        r = 0xFF;
-        b = 0xFF;
-      }
-      pixels[(y * 16 + x) * 4 + 0] = r;
-      pixels[(y * 16 + x) * 4 + 1] = g;
-      pixels[(y * 16 + x) * 4 + 2] = b;
-      pixels[(y * 16 + x) * 4 + 3] = a;
-    }
-  }
-  return pixels;
-}();
-
 template<typename T>
 using SvExpect = Expected<T, std::string_view>;
 
@@ -176,43 +159,43 @@ enum DifficultyMask : u8 {
   DIFF_MASK_MAIN = DIFF_MASK_EASY | DIFF_MASK_NORMAL | DIFF_MASK_HARD | DIFF_MASK_LUNATIC,
 };
 
-KAWA_ENUM_HANDLE(PlayerId, PLAYER_ID_NONE, u32);
-KAWA_ENUM_HANDLE(BossId, BOSS_ID_NONE, u32);
-KAWA_ENUM_HANDLE(SpellcardId, SPELLCARD_ID_NONE, u32);
-KAWA_ENUM_HANDLE(EnemyId, ENEMY_ID_NONE, u32);
-KAWA_ENUM_HANDLE(ItemId, ITEM_ID_NONE, u32);
-KAWA_ENUM_HANDLE(StageId, STAGE_ID_NONE, u32);
-KAWA_ENUM_HANDLE(StoryId, STORY_ID_NONE, u32);
+// these need to be valid before being used
+KAWA_NON_NULL_ENUM_HANDLE(PlayerId, PLAYER_ID_NONE, u32, -1);
+KAWA_NON_NULL_ENUM_HANDLE(BossId, BOSS_ID_NONE, u32, -1);
+KAWA_NON_NULL_ENUM_HANDLE(SpellcardId, SPELLCARD_ID_NONE, u32, -1);
+KAWA_NON_NULL_ENUM_HANDLE(EnemyId, ENEMY_ID_NONE, u32, -1);
+KAWA_NON_NULL_ENUM_HANDLE(ItemId, ITEM_ID_NONE, u32, -1);
+KAWA_NON_NULL_ENUM_HANDLE(StageId, STAGE_ID_NONE, u32, -1);
+KAWA_NON_NULL_ENUM_HANDLE(StoryId, STORY_ID_NONE, u32, -1);
+KAWA_NON_NULL_ENUM_HANDLE(TextureId, TEXTURE_ID_NONE, u32,
+                          0); // 0 to match opengl, this handle is just GLuint
 
-KAWA_ENUM_HANDLE(SpriteId, SPRITE_ID_NONE, u32);
-KAWA_ENUM_HANDLE(AnimId, ANIM_ID_NONE, u32);
-KAWA_ENUM_HANDLE(FontId, FONT_ID_NONE, u32);
-KAWA_ENUM_HANDLE(BgmId, BGM_ID_NONE, u32);
-KAWA_ENUM_HANDLE(SfxId, SFX_ID_NONE, u32);
+// these have a default fallback
+KAWA_ENUM_HANDLE(SpriteId, SPRITE_ID_DEFAULT, u32, 0);
+KAWA_ENUM_HANDLE(AnimId, ANIM_ID_DEFAULT, u32, 0);
+KAWA_ENUM_HANDLE(FontId, FONT_ID_DEFAULT, u32, 0);
+KAWA_ENUM_HANDLE(BGMId, BGM_ID_DEFAULT, u32, 0);
+KAWA_ENUM_HANDLE(SFXId, SFX_ID_DEFAULT, u32, 0);
 
 class SpriteOrAnim {
 private:
   struct create_t {};
 
 public:
-  static SpriteOrAnim of_sprite(SpriteId id) {
-    kawa_assert(id != SPRITE_ID_NONE);
-    return {create_t(), static_cast<u32>(id), false};
-  }
+  static SpriteOrAnim of_sprite(SpriteId id) { return {create_t(), static_cast<u32>(id), false}; }
 
-  static SpriteOrAnim of_anim(AnimId id) {
-    kawa_assert(id != ANIM_ID_NONE);
-    return {create_t(), static_cast<u32>(id), true};
-  }
+  static SpriteOrAnim of_anim(AnimId id) { return {create_t(), static_cast<u32>(id), true}; }
 
 public:
+  SpriteOrAnim() noexcept : _id((u32)SPRITE_ID_DEFAULT), _is_anim(false) {}
+
   SpriteOrAnim(create_t, u32 id, bool is_anim) noexcept : _id(id), _is_anim(is_anim) {}
 
 public:
   bool is_anim() const noexcept { return _is_anim; }
 
   SpriteId as_sprite() const {
-    kawa_assert(_is_anim);
+    kawa_assert(!_is_anim);
     return static_cast<SpriteId>(_id);
   }
 
