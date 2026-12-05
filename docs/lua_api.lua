@@ -4,6 +4,90 @@
 ---@class kawa
 kawa = {}
 
+---@param msg string
+function kawa.log_debug(msg) end
+
+---@param msg string
+function kawa.log_info(msg) end
+
+---@param msg string
+function kawa.log_warn(msg) end
+
+---@param msg string
+function kawa.log_error(msg) end
+
+---current mod's ID (from modconfig.lua)
+---@return string
+function kawa.mod_id() end
+
+---save a serializable value (number, string, boolean, or plain table)
+---under `key`, sandboxed to the current mod's save storage
+---@param key string
+---@param value any
+function kawa.save_data(key, value) end
+
+---load a previously saved value, or `default` if not found.
+---@generic T
+---@param key string
+---@param default? T
+---@return T
+function kawa.load_data(key, default) end
+
+---delete a saved key from the current mod's save storage
+---@param key string
+function kawa.delete_data(key) end
+
+---look up a translated string from the mod's lang files.
+---optional `...` arguments are applied using string.format
+---@param key string
+---@param ... any
+---@return string
+function kawa.translate(key, ...) end
+
+---return the active locale code
+---@return string
+function kawa.get_locale() end
+
+---pack 0..255 RGBA components into a color integer 0xRRGGBBAA
+---@param r integer 0..255
+---@param g integer 0..255
+---@param b integer 0..255
+---@param a? integer 0..255 (default 255)
+---@return integer
+function kawa.color_rgb(r, g, b, a) end
+
+---pack HSV color (`h` in 0..360, `s`/`v` in 0..1, `a` in 0..255)
+---@param h number 0..360
+---@param s number 0..1
+---@param v number 0..1
+---@param a? integer 0..255 (default 255)
+---@return integer
+function kawa.color_hsv(h, s, v, a) end
+
+---simulation tickrate
+---@return integer
+function kawa.tickrate() end
+
+---@param secs number
+---@return integer
+function kawa.secs_to_ticks(secs) end
+
+---@param ticks integer
+---@return number
+function kawa.ticks_to_secs(ticks) end
+
+---@param a number
+---@param b number
+---@param t number
+---@return number
+function kawa.lerp(a, b, t) end
+
+---@param v number
+---@param min number
+---@param max number
+---@return number
+function kawa.clamp(v, min, max) end
+
 ---@alias Easing
 ---| "linear"
 ---| "in_quad" | "out_quad" | "in_out_quad"
@@ -19,6 +103,18 @@ kawa = {}
 local Vec2 = {}
 
 ---@alias Cmplx Vec2
+
+---distance between two points
+---@param a Vec2
+---@param b Vec2
+---@return number
+function kawa.dist(a, b) end
+
+---distance between two points, squared
+---@param a Vec2
+---@param b Vec2
+---@return number
+function kawa.dist2(a, b) end
 
 ---@param x number
 ---@param y number
@@ -784,6 +880,18 @@ local Anim = {}
 
 ---@class Sprite
 local Sprite = {}
+
+---@param id string
+---@return Sprite
+function kawa.find_sprite(id) end
+
+---@param id string
+---@return Anim
+function kawa.find_anim(id) end
+
+---@param id string
+---@return Font
+function kawa.find_font(id) end
 
 ---@alias DialogSide "left" | "right"
 
