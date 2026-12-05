@@ -438,12 +438,12 @@ local ViewportTransformOpts = {}
 local StageViewport = {}
 
 ---animate the playfield frame on screen. non-blockingm returns a Task.
----@param opts ViewportTweenOpts
+---@param opts ViewporTransformOpts
 ---@return Task
 function StageViewport:transform(opts) end
 
 ---Reset viewport transform back to the default stage layout.
----@param ticks? integer if > 0, tweens back smoothly
+---@param ticks? integer if > 0, transforms back smoothly
 ---@param easing? Easing
 ---@return Task?
 function StageViewport:reset(ticks, easing) end
@@ -1461,3 +1461,151 @@ function kawa.sfx_play_ui(id, opts) end
 
 ---stop all currently playing gameplay SFX
 function kawa.sfx_stop_all() end
+
+---@alias DrawLayer
+---| "bg"        -- stage background / spellcard bg
+---| "enemy"     -- enemies, bosses, magic circles
+---| "player"    -- player & player shots
+---| "bullet"    -- enemy projectiles
+---| "laser"     -- lasers
+---| "particle"  -- VFX particles (default for particles)
+---| "overlay"   -- above gameplay, below dialog/HUD
+---| "ui"        -- HUD / dialog layer
+
+---@alias TextAlign "left" | "center" | "right"
+
+---@class VisualEvents
+---@field killed Event signaled when the visual is destroyed or expires
+local VisualEvents = {}
+
+---@class VisualTransformOpts
+---@field ticks integer
+---@field easing? Easing default "linear"
+---@field pos? Vec2
+---@field scale? Vec2
+---@field rot? number
+---@field alpha? number
+---@field color? integer
+local VisualTransformOpts = {}
+
+---fire and forget particle, removed after `timeout`
+---@class ParticleArgs
+---@field sprite Sprite | Anim
+---@field pos Vec2
+---@field timeout integer lifetime in ticks
+---@field movement? MoveParams
+---@field color? integer initial RGBA tint
+---@field color_end? integer target RGBA tint at end of lifetime
+---@field scale? number | Vec2 initial scale (default 1.0)
+---@field scale_end? number | Vec2 target scale at end of lifetime
+---@field alpha? number initial opacity 0..1 (default 1.0)
+---@field alpha_end? number target opacity (default 0.0)
+---@field rot? number initial rotation (rads)
+---@field ang_speed? number spin rate (rad/tick)
+---@field blend? BlendMode default "add"
+---@field layer? DrawLayer default "particle"
+---@field required? boolean keep visible even on "minimal particles" setting (default false)
+---@field task? fun(p: VisualSprite) task bound to this particle
+local ParticleArgs = {}
+
+---@class SpriteSpawnArgs
+---@field sprite Sprite | Anim
+---@field pos Vec2
+---@field movement? MoveParams
+---@field scale? number | Vec2 default 1.0
+---@field rot? number default 0
+---@field ang_speed? number default 0
+---@field color? integer RGBA tint (default white)
+---@field alpha? number 0..1 (default 1.0)
+---@field blend? BlendMode default "alpha"
+---@field layer? DrawLayer default "overlay"
+---@field visible? boolean default true
+---@field timeout? integer optional auto-remove after N ticks
+---@field task? fun(spr: VisualSprite) optional coroutine auto-bound to this sprite
+local SpriteSpawnArgs = {}
+
+---@class VisualSprite
+---@field pos Vec2
+---@field scale Vec2
+---@field rot number
+---@field ang_speed number
+---@field color integer
+---@field alpha number
+---@field visible boolean
+---@field events VisualEvents
+local VisualSprite = {}
+
+---@param sprite Sprite | Anim
+function VisualSprite:set_sprite(sprite) end
+
+---@param move MoveParams
+function VisualSprite:set_movement(move) end
+
+---@param opts VisualTransformOpts
+---@return Task
+function VisualSprite:transform(opts) end
+
+function VisualSprite:show() end
+function VisualSprite:hide() end
+function VisualSprite:kill() end
+
+---@return boolean
+function VisualSprite:is_alive() end
+
+---@class TextSpawnArgs
+---@field text string
+---@field font Font
+---@field pos Vec2
+---@field size? number font size override
+---@field align? TextAlign default "left"
+---@field color? integer RGBA color
+---@field outline_color? integer RGBA outline color
+---@field outline_size? number outline thickness
+---@field alpha? number 0..1 (default 1.0)
+---@field scale? number | Vec2 default 1.0
+---@field rot? number default 0
+---@field layer? DrawLayer default "ui"
+---@field visible? boolean default true
+---@field timeout? integer remove after N ticks
+---@field task? fun(txt: VisualText) task bound to this text
+local TextSpawnArgs = {}
+
+---@class VisualText
+---@field pos Vec2
+---@field scale Vec2
+---@field rot number
+---@field color integer
+---@field alpha number
+---@field visible boolean
+---@field events VisualEvents
+local VisualText = {}
+
+---@param text string
+function VisualText:set_text(text) end
+
+---@param opts VisualTransformOpts
+---@return Task
+function VisualText:transform(opts) end
+
+function VisualText:show() end
+function VisualText:hide() end
+function VisualText:kill() end
+
+---@return boolean
+function VisualText:is_alive() end
+
+---@param args ParticleArgs
+---@return VisualSprite
+function Stage:spawn_particle(args) end
+
+---@param count integer
+---@param spawner fun(n: integer): ParticleArgs
+function Stage:spawn_particle_n(count, spawner) end
+
+---@param args SpriteSpawnArgs
+---@return VisualSprite
+function Stage:spawn_sprite(args) end
+
+---@param args TextSpawnArgs
+---@return VisualText
+function Stage:spawn_text(args) end
