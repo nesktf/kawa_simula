@@ -1,5 +1,7 @@
 meta.mod_name = Test mod
 meta.mod_desc = A test mod
+story.name = Test story! 
+story.desc = Marisa randomly fights Reimu
 player.marisa.name = Kirisame Marisa
 player.marisa.desc Ordinary Magician
 spell.marisa_a.name = Love Sign ~ "Master Spark"

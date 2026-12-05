@@ -4,6 +4,13 @@
 ---@class kawa
 kawa = {}
 
+---@alias Easing
+---| "linear"
+---| "in_quad" | "out_quad" | "in_out_quad"
+---| "in_cubic" | "out_cubic" | "in_out_cubic"
+---| "in_sine" | "out_sine" | "in_out_sine"
+---| "in_back" | "out_back" | "in_out_back"
+
 ---@class Vec2
 ---@field x number
 ---@field y number
@@ -27,6 +34,13 @@ function kawa.polar(r, angle) end
 ---@param a Vec2
 ---@param b Vec2
 function kawa.angle_to(a, b) end
+
+---@class Rect
+---@field left number
+---@field top number
+---@field right number
+---@field bottom number
+local Rect = {}
 
 ---return a number according to the current difficulty
 ---@param easy? number return on easy modo
@@ -131,6 +145,47 @@ function kawa.ent_move_to(target, vel, attr, ret, exp) end
 ---@param exp? number default 1.0
 ---@return MoveParams
 function kawa.ent_move_from_to(origin, target, vel, attr, ret, exp) end
+
+---random float in [0, 1)
+---@return number
+function kawa.rng_float() end
+
+---random signed float in [-1, 1)
+---@return number
+function kawa.rng_sfloat() end
+
+---random float in [min, max)
+---@param min number
+---@param max number
+---@return number
+function kawa.rng_range(min, max) end
+
+---random integer in [min, max]
+---@param min integer
+---@param max integer
+---@return integer
+function kawa.rng_int(min, max) end
+
+---random boolean
+---@return boolean
+function kawa.rng_bool() end
+
+---returns true with probability `p`
+---@param p number
+---@return boolean
+function kawa.rng_chance(p) end
+
+---randomly returns -1 or 1.
+---@return integer
+function kawa.rng_sign() end
+
+---random angle in radians [0, 2*pi)
+---@return number
+function kawa.rng_angle() end
+
+---random unit direction Vec2.
+---@return Vec2
+function kawa.rng_dir() end
 
 ---@alias TaskStatus "running" | "suspended" | "dead"
 ---@alias WaitStatus "signaled" | "canceled" | "timeout"
@@ -310,12 +365,120 @@ function kawa.task_bind(entity) end
 ---@param fn fun(canceled: boolean)
 function kawa.task_defer(fn) end
 
+---@class StageEvents
+---@field input_confirm Event
+---@field player_death Event
+---@field player_bomb Event
+---@field pause Event
+---@field resume Event
+local StageEvents = {}
+
+---@class HazardClearOpts
+---@field pos? Vec2 center of clear area, omit for whole screen
+---@field radius? number radius around `pos`
+---@field bullets? boolean clear enemy projectiles (default true)
+---@field lasers? boolean clear enemy lasers (default true)
+---@field to_items? boolean convert cleared hazards into items (default true)
+---@field auto_collect? boolean collect spawned cancel items (default true)
+---@field force? boolean override `flags.no_clear` (default false)
+local HazardClearOpts = {}
+
 ---@class Stage
+---@field width number playfield width
+---@field height number playfield height
+---@field center Vec2 playfield center
+---@field ticks integer elapsed stage ticks
+---@field difficulty Difficulty active difficulty
+---@field events StageEvents
 local Stage = {}
 
----@class EnemyEvents
----@field killed Event
-local EnemyEvents = {}
+---returns playfield bounds inset by `margin` (default 0)
+---@param margin? number
+---@return Rect
+function Stage:bounds(margin) end
+
+---check if `pos` is inside playfield bounds padded by `margin` (default 0)
+---@param pos Vec2
+---@param margin? number
+---@return boolean
+function Stage:in_bounds(pos, margin) end
+
+---trigger screen shake
+---@param strength number
+function Stage:shake(strength) end
+
+---clear for enemy bullets and/or lasers
+---@param opts? HazardClearOpts
+function Stage:clear_hazards(opts) end
+
+---register a skip-mode checkpoint in the stage timeline
+---@param name string
+function Stage:bookmark(name) end
+
+---show the stage intro title card (defaults to registered stage name/desc)
+---@param title? string
+---@param subtitle? string
+function Stage:show_title(title, subtitle) end
+
+---end the stage early 
+function Stage:finish() end
+
+---@class ViewportTransformOpts
+---@field ticks integer
+---@field easing? Easing default "out_cubic"
+---@field pos? Vec2 screen-space position of the playfield frame
+---@field scale? Vec2 screen-space scale
+---@field rot? number screen-space rotation in radians
+local ViewportTransformOpts = {}
+
+---@class StageViewport
+---@field pos Vec2 current screen-space position
+---@field scale Vec2 current screen-space scale
+---@field rot number current screen-space rotation (radians)
+local StageViewport = {}
+
+---animate the playfield frame on screen. non-blockingm returns a Task.
+---@param opts ViewportTweenOpts
+---@return Task
+function StageViewport:transform(opts) end
+
+---Reset viewport transform back to the default stage layout.
+---@param ticks? integer if > 0, tweens back smoothly
+---@param easing? Easing
+---@return Task?
+function StageViewport:reset(ticks, easing) end
+
+---@class StageRegisterArgs
+---@field name string lang key
+---@field desc? string lang key
+---@field bgm? string default stage BGM ID
+---@field timeline fun(stage: Stage) main stage task
+---@field playfield_size? Vec2 logical playfield dimensions (default engine standard)
+---@field viewport_pos? Vec2 initial screen-space frame position
+---@field viewport_scale? Vec2 initial screen-space frame scale
+---@field practice_setup? fun(stage: Stage, spell_id: string) bg setup for Spell Practice
+local StageRegisterArgs = {}
+
+---@class StageHandle
+---@field id string namespaced stage ID
+local StageHandle = {}
+
+---@param id string
+---@param args StageRegisterArgs
+---@return StageHandle
+function kawa.register_stage(id, args) end
+
+---@class StoryRegisterArgs
+---@field name string lang key
+---@field desc? string lang key
+---@field stages (string | StageHandle)[] ordered list of stages
+---@field extra? string | StageHandle Extra stage
+---@field phantom? string | StageHandle Phantom stage
+local StoryRegisterArgs = {}
+
+---@param id string
+---@param args StoryRegisterArgs
+function kawa.register_story(id, args) end
 
 ---@alias BlendMode "alpha" | "add" | "multiply"
 
@@ -593,14 +756,6 @@ function Stage:spawn_proj_n(count, spawner) end
 ---@param opts? ProjClearOpts
 function Stage:clear_projs(opts) end
 
----@class StageEvents
----@field input_confirm Event
----@field player_death Event
----@field player_bomb Event
----@field pause Event
----@field resume Event
-local StageEvents = {}
-
 ---returns the current stage handle
 ---@return Stage
 function kawa.current_stage() end
@@ -629,14 +784,6 @@ local Anim = {}
 
 ---@class Sprite
 local Sprite = {}
-
-
----@alias Easing
----| "linear"
----| "in_quad" | "out_quad" | "in_out_quad"
----| "in_cubic" | "out_cubic" | "in_out_cubic"
----| "in_sine" | "out_sine" | "in_out_sine"
----| "in_back" | "out_back" | "in_out_back"
 
 ---@alias DialogSide "left" | "right"
 
@@ -1050,6 +1197,28 @@ function kawa.register_spellcard(id, args) end
 ---@param ... any forwarded to the setup hook
 ---@return Boss|MultiBoss
 function Stage:spawn_boss(id, ...) end
+
+---@alias TargetEntity Enemy | BossUnit
+
+---find the nearest alive, hittable enemy or active boss unit to `pos`
+---@param pos Vec2
+---@param max_dist? number optional max search radius
+---@return TargetEntity?
+function Stage:nearest_enemy(pos, max_dist) end
+
+---return all alive, hittable enemies and active boss units within `radius` of `pos`
+---@param pos Vec2
+---@param radius number
+---@return TargetEntity[]
+function Stage:enemies_in_radius(pos, radius) end
+
+---return the currently active boss on the stage, if any
+---@return (Boss | MultiBoss)?
+function Stage:get_boss() end
+
+---@class EnemyEvents
+---@field killed Event
+local EnemyEvents = {}
 
 ---@class PlayerEvents
 ---@field shoot Event signaled each tick the player is actively shooting
