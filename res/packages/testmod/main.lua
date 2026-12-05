@@ -68,7 +68,6 @@ do
   require("player")
 
   local stage = kawa.register_stage("test_stage", {
-    id = "test_stage",
     name = "stage0.name",
     desc = "stage0.desc",
     timeline = stage_timeline,

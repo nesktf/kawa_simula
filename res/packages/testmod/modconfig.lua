@@ -22,7 +22,7 @@ return {
       file = "assets/cirno_p.png",
       name = "cirno_p",
     },
-  }
+  },
 
   -- optional, add fonts here
   fonts = {
@@ -35,7 +35,7 @@ return {
   -- optional, to add sprites from an existing sprite atlas
   atlases = {
     {
-      file = "enemies.png",
+      file = "assets/enemies.png",
       sprites = {
         {
           name = "fairy_idle.0", -- kawa.find_sprite("fairy_idle.0")

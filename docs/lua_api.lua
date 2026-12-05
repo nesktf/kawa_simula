@@ -129,6 +129,7 @@ function kawa.polar(r, angle) end
 ---angle in radians from `a` to `b`
 ---@param a Vec2
 ---@param b Vec2
+---@return number
 function kawa.angle_to(a, b) end
 
 ---@class Rect
@@ -178,9 +179,10 @@ function MoveParams:set_attraction(target, attr, exp) end
 ---@field attr? number | Vec2
 ---@field attr_point? Vec2
 ---@field attr_exp? number default 1.0
+local MoveParamsOpts = {}
 
 ---construct a custom MoveParams
----@param opts MoveParamOpts
+---@param opts MoveParamsOpts
 ---@return MoveParams
 function kawa.ent_move(opts) end
 
@@ -195,7 +197,7 @@ function kawa.ent_move_linear(vx, vy) end
 ---@param vel Vec2
 ---@param acc Vec2
 ---@return MoveParams
-function kawa.ent_move_acel(vel, acc) end
+function kawa.ent_move_accel(vel, acc) end
 
 ---decelerate smoothly (apply ret each tick)
 ---@param vel Vec2
@@ -208,14 +210,14 @@ function kawa.ent_move_damp(vel, ret) end
 ---@param vel1 Vec2
 ---@param ret number | Cmplx
 ---@return MoveParams
-function kawa.ent_move_lerp(vel, ret, ret) end
+function kawa.ent_move_lerp(vel0, vel1, ret) end
 
 ---asymptotically approach `vel1` from `vel0` with halflife `hl` (in ticks)
 ---@param vel0 Vec2
 ---@param vel1 Vec2
 ---@param hl number
 ---@return MoveParams
-function kawa.ent_move_lerp_hl(vel, ret, hl) end
+function kawa.ent_move_lerp_hl(vel0, vel1, hl) end
 
 ---bullet burst, starts at `vel*(1+boost)` and settles to `vel`
 ---@param vel Vec2
@@ -232,15 +234,14 @@ function kawa.ent_move_lerp_boost(vel, boost) end
 ---@return MoveParams
 function kawa.ent_move_to(target, vel, attr, ret, exp) end
 
----same as ent_move_to pre-stepped 1 tick from `origin`
+---same as ent_move_to pre-stepped 1 tick from `origin` (starting with vel = 0)
 ---@param origin Vec2
 ---@param target Vec2
----@param vel Vec2
 ---@param attr number | Cmplx
 ---@param ret? number | Cmplx default 0
 ---@param exp? number default 1.0
 ---@return MoveParams
-function kawa.ent_move_from_to(origin, target, vel, attr, ret, exp) end
+function kawa.ent_move_from_to(origin, target, attr, ret, exp) end
 
 ---random float in [0, 1)
 ---@return number
@@ -282,6 +283,8 @@ function kawa.rng_angle() end
 ---random unit direction Vec2.
 ---@return Vec2
 function kawa.rng_dir() end
+
+---@alias Entity Enemy | Boss | MultiBoss | BossUnit | Projectile | LaserLine | CurvyLaser | ParametricLaser | Item | VisualSprite | VisualText
 
 ---@alias TaskStatus "running" | "suspended" | "dead"
 ---@alias WaitStatus "signaled" | "canceled" | "timeout"
@@ -414,7 +417,7 @@ function kawa.task_yield() end
 function kawa.task_wait(ticks) end
 
 ---yield for `secs` seconds (converted to ticks). returns ticks waited.
----@param secs integer
+---@param secs number
 ---@return integer
 function kawa.task_wait_secs(secs) end
 
@@ -485,6 +488,7 @@ local HazardClearOpts = {}
 ---@field center Vec2 playfield center
 ---@field ticks integer elapsed stage ticks
 ---@field difficulty Difficulty active difficulty
+---@field viewport StageViewport playfield screen-space transform
 ---@field events StageEvents
 local Stage = {}
 
@@ -533,8 +537,8 @@ local ViewportTransformOpts = {}
 ---@field rot number current screen-space rotation (radians)
 local StageViewport = {}
 
----animate the playfield frame on screen. non-blockingm returns a Task.
----@param opts ViewporTransformOpts
+---animate the playfield frame on screen. non-blocking, returns a Task.
+---@param opts ViewportTransformOpts
 ---@return Task
 function StageViewport:transform(opts) end
 
@@ -684,7 +688,7 @@ function kawa.laser_rule_linear(vel) end
 ---@param vel Vec2
 ---@param acc Vec2
 ---@return LaserRule
-function kawa.laser_rule_accel(vel) end
+function kawa.laser_rule_accel(vel, acc) end
 
 ---sine laser algon `vel` with perpendicular `amplitude`
 ---@param vel Vec2
@@ -796,7 +800,7 @@ local ProjFlags = {}
 ---@field hitbox? number | Vec2 collision radius/elliptical Vec2
 ---@field graze_size? number | Vec2 graze radius override
 ---@field blend? BlendMode default "alpha"
----@field layer? integer draw layer override
+---@field layer? DrawLayer draw layer override
 ---@field spawn_delay? integer ticks of spawn fade before hitbox activates
 ---@field timeout? integer auto-despawn after N ticks
 ---@field offscreen_margin? number distance outside viewport before auto-remove
@@ -857,12 +861,28 @@ function Stage:clear_projs(opts) end
 function kawa.current_stage() end
 
 ---@class Enemy
+---@field pos Vec2
+---@field hp number
+---@field max_hp number
+---@field events EnemyEvents
 local Enemy = {}
+
+---@param sprite Sprite | Anim
+function Enemy:set_sprite(sprite) end
+
+---@param move MoveParams
+function Enemy:set_movement(move) end
+
+function Enemy:kill() end
+
+---@return boolean
+function Enemy:is_alive() end
 
 ---spawns an enemy registered by the id `id`.
 ---if no namespace is provided it defaults to the mod namespace
 ---@param id string
 ---@param ... any
+---@return Enemy
 function Stage:spawn_enemy(id, ...) end
 
 ---@class EnemyRegisterArgs
@@ -918,7 +938,7 @@ local DialogEvents = {}
 ---@field card_font_title? Font font for presentation card title
 ---@field card_font_subtitle? Font font for presentation card subtitle
 ---@field draw_box? fun(dialog: Dialog, text: string, actor: DialogActor?, alpha: number) custom box renderer
----@field draw_card? fun(dialog: Dialog, text: string, subtitle string, side: DialogSide, alpha: number) custom card renderer
+---@field draw_card? fun(dialog: Dialog, text: string, subtitle: string, side: DialogSide, alpha: number) custom card renderer
 local DialogStyle = {}
 
 ---@class DialogActorArgs
@@ -986,8 +1006,7 @@ function DialogActor:move_to(x, y, ticks, easing) end
 ---@param ticks integer 
 ---@param easing? Easing 
 ---@return Task
-function DialogActor:scale_to(x, y, ticks, easing) end
-
+function DialogActor:scale_to(sx, sy, ticks, easing) end
 
 ---shake the actor. non-blocking, returns a Task.
 ---@param intensity number
@@ -1081,7 +1100,7 @@ local BossAttackEvents = {}
 ---@class BossNonSpellArgs
 ---@field hp number | table<string, number> hp for the units, using num sets it for all
 ---@field timeout number duration in seconds
----@field task fun(boss: Boss, spell: BossNonSpell) attack coroutine
+---@field task fun(boss: Boss | MultiBoss, spell: BossNonSpell) attack coroutine
 ---@field start_delay? integer ticks before the attack starts (default 60)
 ---@field end_delay? integer ticks before the attack ends (default 20)
 ---@field damage_mult? number override damage multiplier
@@ -1104,7 +1123,7 @@ local BossNonSpell = {}
 ---@field dir_back? Vec2 back sprite movement velocity
 local BossSpellBg = {}
 
----@alias Boss SpellHp number | table<string, number>
+---@alias BossSpellHp number | table<string, number>
 
 ---@class BossSpellArgs
 ---@field boss string boss ID
@@ -1112,7 +1131,7 @@ local BossSpellBg = {}
 ---@field timeout number duration in seconds
 ---@field name string | table<Difficulty, string> lang key for spell name
 ---@field hp BossSpellHp | fun(): BossSpellHp hp for the units, using num sets it for all
----@field task fun(boss: Boss, spell: BossSpell) attack coroutine
+---@field task fun(boss: Boss | MultiBoss, spell: BossSpell) attack coroutine
 ---@field survival? boolean if this spellcard is a survival mode spell
 ---@field bgm? string BGM ID to play in spell practice
 ---@field difficulties? Difficulty[] difficulties to include this spell (default all minus extra and phantom)
@@ -1124,7 +1143,7 @@ local BossSpellBg = {}
 ---@field end_delay? integer ticks before the attack ends (default 60)
 ---@field damage_mult? number override damage multiplier
 ---@field bomb_mult? number override bomb multiplier
----@field bg? BossSpellBg | fun(boss: Boss, attack: BossSpell) spellcard background renderer/sprite
+---@field bg? BossSpellBg | fun(boss: Boss | MultiBoss, attack: BossSpell) spellcard background renderer/sprite
 ---@field portrait? Sprite | Anim portrait sprite override
 ---@field drops? table<string, integer> items droped on finish
 local BossSpellArgs = {}
@@ -1296,7 +1315,7 @@ function kawa.register_multiboss(id, args) end
 
 ---register a boss spellcard
 ---@param id string
----@param args BossSpellargs
+---@param args BossSpellArgs
 ---@return BossSpellHandle
 function kawa.register_spellcard(id, args) end
 

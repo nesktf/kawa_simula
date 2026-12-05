@@ -15,6 +15,7 @@ local function spell_task(boss, atk)
         duration_ticks = 180,
         color = kawa.color_rgb(255, 80, 120, 255),
         task = function(laser)
+          kawa.task_wait_once(laser.events.activated)
           for i = 1, 90 do
             laser:set_pos_angle(boss.pos, math.pi/2 + i*0.015)
             kawa.task_yield()
@@ -44,7 +45,7 @@ local function spell_task(boss, atk)
   end)
 
   while (true) do
-    b:wander(80)
+    boss:wander(80)
     stage:spawn_proj_n(32, pattern.star_danmaku(boss.pos.x, boss.pos.y))
     kawa.task_wait(30)
   end

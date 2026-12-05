@@ -32,9 +32,10 @@ local function marisa_bomb_a(player, stage)
   end
 end
 
-kawa.register_player_character("marisa", {
+kawa.register_player("marisa", {
   name = "player.marisa.name",
   desc = "player.marisa.desc",
+  portrait = kawa.find_sprite("marisa_p"),
   anims = {
     idle = kawa.find_anim("marisa_idle"),
     left = kawa.find_anim("marisa_left"),
