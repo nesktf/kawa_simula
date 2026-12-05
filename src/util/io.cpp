@@ -4,31 +4,75 @@ namespace kawa {
 
 namespace {
 
+std::string_view trim_ws(std::string_view sv) {
+  while (!sv.empty() && (sv.front() == ' ' || sv.front() == '\t' || sv.front() == '\r')) {
+    sv.remove_prefix(1);
+  }
+  while (!sv.empty() && (sv.back() == ' ' || sv.back() == '\t' || sv.back() == '\r')) {
+    sv.remove_suffix(1);
+  }
+  return sv;
+}
+
+std::string unescape_value(std::string_view sv) {
+  std::string out;
+  out.reserve(sv.size());
+  for (size_t i = 0; i < sv.size(); ++i) {
+    if (sv[i] == '\\' && i + 1 < sv.size()) {
+      const char next = sv[i + 1];
+      if (next == 'n') {
+        out.push_back('\n');
+        ++i;
+        continue;
+      }
+      if (next == 't') {
+        out.push_back('\t');
+        ++i;
+        continue;
+      }
+      if (next == '\\') {
+        out.push_back('\\');
+        ++i;
+        continue;
+      }
+    }
+    out.push_back(sv[i]);
+  }
+  return out;
+}
+
 template<typename Fn>
 void read_key_pairs(std::istream& stream, char sep, Fn&& func) {
   std::string line;
   while (std::getline(stream, line)) {
-    if (line.empty()) {
+    const std::string_view trimmed = trim_ws(line);
+    if (trimmed.empty() || trimmed.front() == '#') {
       continue;
     }
-    const auto pos = line.find(sep);
-    if (pos != std::string::npos) {
-      const auto key = std::string_view(line).substr(0, pos);
-      auto value = line.substr(pos + 1);
-      if (!value.empty() && value.back() == '\r') {
-        value.pop_back();
+    const auto pos = trimmed.find(sep);
+    if (pos != std::string_view::npos) {
+      const auto key = trim_ws(trimmed.substr(0, pos));
+      const auto val = trim_ws(trimmed.substr(pos + 1));
+      if (!key.empty()) {
+        func(key, unescape_value(val));
       }
-      func(key, value);
     }
   }
 }
 
 } // namespace
 
-size_t LangParser::parse_file(LangMap& map, std::istream& stream) {
+size_t LangParser::parse_file(LangMap& map, std::istream& stream, std::string_view key_prefix) {
+  if (!key_prefix.empty() && key_prefix.back() == '.') {
+    key_prefix.remove_suffix(1);
+  }
   const size_t sz = map.size();
-  read_key_pairs(stream, '=', [&](std::string_view key, std::string_view value) {
-    map.try_emplace(std::string(key), std::string(value));
+  read_key_pairs(stream, '=', [&](std::string_view key, std::string value) {
+    if (!key_prefix.empty()) {
+      map.insert_or_assign(LangKey::of(key_prefix, key), std::move(value));
+    } else if (auto parsed = LangKey::parse(key)) {
+      map.insert_or_assign(std::move(*parsed), std::move(value));
+    }
   });
   return map.size() - sz;
 }
@@ -79,7 +123,7 @@ auto ZZipStreamBuf::underflow() -> int_type {
   }
 
   zzip_ssize_t bytes_read = zzip_file_read(_fp, start, _buffsz - (start - base));
-  if (bytes_read == 0) {
+  if (bytes_read <= 0) {
     return traits_type::eof();
   }
 
