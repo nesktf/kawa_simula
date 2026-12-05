@@ -37,7 +37,7 @@ end
 
 local function stage_timeline(stage)
   kawa.task_wait_secs(1)
-  --kawa.bgm_play("test_bgm")
+  kawa.bgm_play("test_bgm")
 
   local function spawn_fairy(x, y)
     stage:spawn_enemy("dumb_fairy", stage, { x = x, y = y })

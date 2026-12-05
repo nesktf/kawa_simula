@@ -1,5 +1,8 @@
 meta.mod_name = Test mod
 meta.mod_desc = A test mod
+bgm.title = Staking Your Life on a Prank
+bgm.artist = ZUN
+bgm.desc = This is the theme for battles with the Three Fairies.\nIt has a very boss-ish feel to it, but it's also very liiight. Maybe it's a cute feel that accompanies the enemy's attacks in your little argument.
 story.name = Test story! 
 story.desc = Marisa randomly fights Reimu
 player.marisa.name = Kirisame Marisa

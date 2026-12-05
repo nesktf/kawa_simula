@@ -1,5 +1,7 @@
 meta.mod_name = Mod de prueba
 meta.mod_desc = Un mod de prueba
+bgm.title = Staking Your Life on a Prank
+bgm.artist = ZUN
 story.name = Historia de prueba!
 story.desc = Marisa pelea con Reimu porque si
 player.marisa.name = Kirisame Marisa

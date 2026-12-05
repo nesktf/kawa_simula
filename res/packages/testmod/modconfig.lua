@@ -112,5 +112,13 @@ return {
     },
   },
 
-  -- TODO: add bgm and sfx files
+  bgm = {
+    {
+      name = "test_bgm",
+      file = "assets/th128_boss.ogg",
+      title = "bgm.title",      -- optional lang key (for BGM banner / Music Room)
+      desc = "bgm.desc",        -- optional lang key (for the Music Room)
+      artist = "bgm.artist",    -- optional lang key
+    },
+  },
 }

@@ -1391,3 +1391,73 @@ function Stage:spawn_items(pos, counts) end
 
 ---trigger PoC magnet on all active items with `auto_collect == true`
 function Stage:collect_all_items() end
+
+---@alias BGMStatus "stopped" | "playing" | "paused"
+
+---@class BGMPlayOpts
+---@field loop? boolean loop the track (default true)
+---@field fade_in? number fade-in duration in seconds (default 0)
+---@field start_pos? number start playback at this position in seconds (default 0)
+---@field restart? boolean restart from start_pos even if already playing this track (default false)
+---@field show_title? boolean show the BGM corner banner if title is defined (default true)
+local BGMPlayOpts = {}
+
+---@class SFXPlayOpts
+---@field volume? number volume multiplier 0..1 (default 1.0)
+---@field pitch? number pitch/speed multiplier (default 1.0)
+---@field pan? number stereo pan -1 (left) .. 1 (right) (default 0)
+---@field cooldown? integer override min ticks before this SFX can trigger again
+---@field replace? boolean stop any currently playing instance of this SFX first (default false)
+local SFXPlayOpts = {}
+
+---@class SFXHandle
+local SFXHandle = {}
+
+---stop this playing SFX instance
+function SFXHandle:stop() end
+
+---play a registered BGM, uses current mod namespace if absent
+---@param id string
+---@param opts? BGMPlayOpts
+function kawa.bgm_play(id, opts) end
+
+---stop the current BGM with an optional fade-out in seconds
+---@param fade_out? number default 0
+function kawa.bgm_stop(fade_out) end
+
+function kawa.bgm_pause() end
+function kawa.bgm_resume() end
+
+---seek current BGM to `secs` seconds
+---@param secs number
+function kawa.bgm_seek(secs) end
+
+---current BGM playback position in seconds
+---@return number
+function kawa.bgm_tell() end
+
+---@return BGMStatus
+function kawa.bgm_status() end
+
+---returns the ID of the currently playing BGM, or nil
+---@return string?
+function kawa.bgm_current() end
+
+---play a registered SFX on the gameplay channel (paused when stage pauses)
+---@param id string
+---@param opts? SFXPlayOpts
+---@return SFXHandle?
+function kawa.sfx_play(id, opts) end
+
+---looping SFX, call every tick while active. stops on the first tick it isn't called
+---@param id string
+function kawa.sfx_play_loop(id) end
+
+---play an SFX on the UI channel (not paused when stage is paused)
+---@param id string
+---@param opts? SFXPlayOpts
+---@return SFXHandle?
+function kawa.sfx_play_ui(id, opts) end
+
+---stop all currently playing gameplay SFX
+function kawa.sfx_stop_all() end
