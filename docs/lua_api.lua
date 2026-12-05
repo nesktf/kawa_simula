@@ -1736,3 +1736,48 @@ function Stage:spawn_sprite(args) end
 ---@param args TextSpawnArgs
 ---@return VisualText
 function Stage:spawn_text(args) end
+
+---@class DrawSpriteOpts
+---@field pos Vec2
+---@field scale? number | Vec2 default 1.0
+---@field rot? number default 0 (rads)
+---@field color? integer RGBA tint (default white)
+---@field alpha? number 0..1 (default 1.0)
+---@field blend? BlendMode default "alpha"
+local DrawSpriteOpts = {}
+
+---@class DrawRectOpts
+---@field pos Vec2 center position
+---@field size Vec2 width and height
+---@field rot? number default 0 (rads)
+---@field color integer RGBA color
+---@field alpha? number 0..1 (default 1.0)
+---@field blend? BlendMode default "alpha"
+local DrawRectOpts = {}
+
+---@class DrawTextOpts
+---@field text string
+---@field font Font
+---@field pos Vec2
+---@field size? number font size override
+---@field align? TextAlign default "left"
+---@field color? integer RGBA color
+---@field outline_color? integer RGBA outline color
+---@field outline_size? number outline thickness
+---@field alpha? number 0..1 (default 1.0)
+---@field scale? number | Vec2 default 1.0
+---@field rot? number default 0 (rads)
+local DrawTextOpts = {}
+
+---immediate mode sprite draw, valid inside render hooks: draw_box, draw_card, spell bg
+---@param sprite Sprite | Anim
+---@param opts DrawSpriteOpts
+function kawa.draw_sprite(sprite, opts) end
+
+---immediate mode filled rect draw, valid inside render hooks: draw_box, draw_card, spell bg
+---@param opts DrawRectOpts
+function kawa.draw_rect(opts) end
+
+---immediate mode text draw, valid inside render hooks: draw_box, draw_card, spell bg
+---@param opts DrawTextOpts
+function kawa.draw_text(opts) end
