@@ -1334,3 +1334,60 @@ function Stage:spawn_shot(args) end
 ---@param spawner fun(n: integer): ShotArgs
 ---@return Projectile[]
 function Stage:spawn_shot_n(count, spawner) end
+
+---@class ItemEvents
+---@field collected Event signaled right before removal when picked up (passes `player, value`)
+---@field killed Event signaled when the item is removed (collected or fell offscreen)
+local ItemEvents = {}
+
+---@class ItemRegisterArgs
+---@field sprite Sprite | Anim main item sprite
+---@field indicator? Sprite indicator when item is above the playfield
+---@field hitbox? number pickup radius override
+---@field auto_collect? boolean magnet on PoC line / collect_all_items() (default true)
+---@field on_collect? fun(item: Item, player: Player, value: number) runs on pickup (`value` is 0.1..1.0 based on height/PoC)
+---@field task? fun(item: Item, ...: any) task bound to the item
+local ItemRegisterArgs = {}
+
+---@class Item
+---@field pos Vec2
+---@field scale Vec2
+---@field color integer
+---@field auto_collect boolean
+---@field events ItemEvents
+local Item = {}
+
+---@param move MoveParams
+function Item:set_movement(move) end
+
+---@param sprite Sprite | Anim
+function Item:set_sprite(sprite) end
+
+---make this item be auto collected like the PoC
+---@param speed? number optional magnet speed override
+function Item:magnet_to_player(speed) end
+
+function Item:kill() end
+
+---@return boolean
+function Item:is_alive() end
+
+---register a new item type
+---@param id string
+---@param args ItemRegisterArgs
+function kawa.register_item(id, args) end
+
+---spawn a registered item at `pos`, defaults to current mod namespace if missing
+---@param id string
+---@param pos Vec2
+---@param ... any forwarded to `task(item, ...)`
+---@return Item
+function Stage:spawn_item(id, pos, ...) end
+
+---spawn multiple registered items scattered around `pos`
+---@param pos Vec2
+---@param counts table<string, integer>
+function Stage:spawn_items(pos, counts) end
+
+---trigger PoC magnet on all active items with `auto_collect == true`
+function Stage:collect_all_items() end
