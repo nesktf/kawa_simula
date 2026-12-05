@@ -70,7 +70,7 @@ private:
   SpriteOrAnim _sprite;
 
 public:
-  NullSpriteId indicator;
+  SpriteId indicator;
   Optional<LuaFuncRef> on_collect;
   Optional<LuaFuncRef> task;
   f32 hitbox = 1.f; // hitbox <= 0.f marks no hitbox

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "entity/entity_movement.hpp"
+#include "stage/entity_movement.hpp"
 #include "stage/player_entity.hpp"
 #include "util/freelist.hpp"
 

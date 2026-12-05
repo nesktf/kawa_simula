@@ -29,11 +29,13 @@ public:
   };
 
   struct Anims {
+    Anims(SpriteOrAnim idle_) : idle(idle_) {}
+
     SpriteOrAnim idle;
-    NullSpriteOrAnim left{};
-    NullSpriteOrAnim right{};
-    NullAnimId idle_to_left{};
-    NullAnimId idle_to_right{};
+    SpriteOrAnim left{};
+    SpriteOrAnim right{};
+    AnimId idle_to_left{};
+    AnimId idle_to_right{};
   };
 
   class ShotType {

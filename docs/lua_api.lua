@@ -1737,6 +1737,73 @@ function Stage:spawn_sprite(args) end
 ---@return VisualText
 function Stage:spawn_text(args) end
 
+---@class ModSpriteEntry
+---@field name string sprite ID
+---@field file string path to image file in mod package
+local ModSpriteEntry = {}
+
+---@class ModAtlasSpriteEntry
+---@field name string sprite ID
+---@field x integer source rect X in pixels
+---@field y integer source rect Y in pixels
+---@field w integer source rect width in pixels
+---@field h integer source rect height in pixels
+local ModAtlasSpriteEntry = {}
+
+---@class ModAtlasEntry
+---@field file string path to spritesheet image in mod package
+---@field sprites ModAtlasSpriteEntry[] sprite regions in this atlas
+local ModAtlasEntry = {}
+
+---@class ModAnimEntry
+---@field name string anim ID
+---@field delay integer[] frame duration in ticks, uses `<name>.N` by default
+---@field frames? string[] explicit list of sprite IDs
+---@field loop? boolean loop animation (default true)
+local ModAnimEntry = {}
+
+---@class ModFontEntry
+---@field name string font ID
+---@field file string path to TTF/OTF font file in mod package
+---@field size? integer pixel size
+local ModFontEntry = {}
+
+---@class ModBGMEntry
+---@field name string BGM ID
+---@field file string path to audio file in mod package
+---@field title? string lang key for BGM banner / Music Room
+---@field desc? string lang key for Music Room description
+---@field artist? string lang key for track artist
+---@field loop_start? number loop start point in seconds
+---@field loop_end? number loop end point in seconds (default is the track end)
+---@field volume? number base gain multiplier 0..1 (default 1.0)
+local ModBGMEntry = {}
+
+---@class ModSFXEntry
+---@field name string SFX ID
+---@field file string path to audio file in mod package
+---@field volume? number base gain multiplier 0..1 (default 1.0)
+---@field cooldown? integer min ticks between triggers
+---@field is_loop? boolean mark as loopable for `kawa.sfx_play_loop(name)`
+local ModSFXEntry = {}
+
+---table returned by `modconfig.lua` at the root of a mod package
+---@class ModConfig
+---@field id string unique mod namespace ID
+---@field author string mod author name
+---@field name string lang key for mod display name
+---@field version string optional mod version string
+---@field desc? string lang key for mod description
+---@field entrypoint? string main Lua script path (default "main.lua")
+---@field lang_dir? string directory containing `.lang` files (default "lang")
+---@field sprites? ModSpriteEntry[] standalone sprite images
+---@field atlases? ModAtlasEntry[] spritesheet atlases
+---@field anims? ModAnimEntry[] sprite animations
+---@field fonts? ModFontEntry[] TTF/OTF fonts
+---@field bgm? ModBGMEntry[] background music tracks
+---@field sfx? ModSFXEntry[] sound effects
+local ModConfig = {}
+
 ---@class DrawSpriteOpts
 ---@field pos Vec2
 ---@field scale? number | Vec2 default 1.0

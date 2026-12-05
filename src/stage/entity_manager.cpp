@@ -1,6 +1,6 @@
 #include "stage/entity_manager.hpp"
 
-#include "entity/registry.hpp"
+#include "model/registry.hpp"
 
 #include "script/boss_api.hpp"
 #include "script/enemy_api.hpp"

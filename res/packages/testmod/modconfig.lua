@@ -1,8 +1,10 @@
 local kawa = _G.kawa
 
+---@type ModConfig
 return {
   id = "kawa_testmod", -- required
   author = "Kawa Simula", -- required
+  version = "0.1.0", -- required
   name = "meta.mod_name", -- required, key in lang file
   desc = "meta.mod_desc", -- optional, key in lang file
   entrypoint = "main.lua", -- optional, uses "main.lua" by default

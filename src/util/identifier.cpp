@@ -13,6 +13,20 @@ constexpr u64 fnv1_hash(std::string_view str) {
   return hash;
 }
 
+constexpr bool is_namespace_char(char c) noexcept {
+  return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+}
+
+constexpr bool is_name_char(char c) noexcept {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
+         c == '-' || c == '/' || c == '.';
+}
+
+constexpr bool is_lang_value_char(char c) noexcept {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
+         c == '-' || c == '.';
+}
+
 } // namespace
 
 SvExpect<NamespacedKey> NamespacedKey::parse(std::string_view str) {
@@ -36,21 +50,13 @@ SvExpect<NamespacedKey> NamespacedKey::parse(std::string_view str) {
     return {unexpect, "Identifier name cannot be empty"};
   }
 
-  const auto check_namespace = [](char c) -> bool {
-    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
-  };
   for (char c : ns) {
-    if (!check_namespace(c)) {
+    if (!is_namespace_char(c)) {
       return {unexpect, "Invalid character in namespace"};
     }
   }
-
-  const auto check_name = [](char c) -> bool {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-           c == '_' || c == '-' || c == '/' || c == '.';
-  };
   for (char c : name) {
-    if (!check_name(c)) {
+    if (!is_name_char(c)) {
       return {unexpect, "Invalid character in identifier name"};
     }
   }
@@ -79,8 +85,6 @@ SvExpect<NamespacedKey> NamespacedKey::resolve(std::string_view str, std::string
 
 NamespacedKey NamespacedKey::of(std::string_view namespace_str, std::string_view name_str) {
   kawa_assert(!namespace_str.empty() && !name_str.empty());
-
-  // colon + null terminator
   kawa_assert(namespace_str.size() + 1 + name_str.size() < MAX_KEY_LENGTH);
 
   auto key = KeyString::from_view(namespace_str);
@@ -92,11 +96,50 @@ NamespacedKey NamespacedKey::of(std::string_view namespace_str, std::string_view
 }
 
 SvExpect<LangKey> LangKey::parse(std::string_view str) {
-  // TODO
+  if (str.empty()) {
+    return {unexpect, "LangKey string is empty"};
+  }
+
+  const auto dot = str.find('.');
+  if (dot == std::string_view::npos || dot == 0) {
+    return {unexpect, "LangKey namespace cannot be empty"};
+  }
+  if (dot > 255) {
+    return {unexpect, "LangKey namespace exceeds max length"};
+  }
+
+  const auto ns = str.substr(0, dot);
+  const auto val = str.substr(dot + 1);
+  if (val.empty()) {
+    return {unexpect, "LangKey value cannot be empty"};
+  }
+
+  for (char c : ns) {
+    if (!is_namespace_char(c)) {
+      return {unexpect, "Invalid character in LangKey namespace"};
+    }
+  }
+  for (char c : val) {
+    if (!is_lang_value_char(c)) {
+      return {unexpect, "Invalid character in LangKey value"};
+    }
+  }
+
+  return of(ns, val);
 }
 
 LangKey LangKey::of(std::string_view namespace_str, std::string_view value_str) {
-  // TODO
+  kawa_assert(!namespace_str.empty() && !value_str.empty());
+  kawa_assert(namespace_str.size() <= 255);
+
+  std::string full;
+  full.reserve(namespace_str.size() + 1 + value_str.size());
+  full.append(namespace_str);
+  full.push_back('.');
+  full.append(value_str);
+
+  const u64 hash = fnv1_hash(full);
+  return {create_t(), std::move(full), hash, static_cast<u8>(namespace_str.size())};
 }
 
 } // namespace kawa

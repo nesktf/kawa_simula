@@ -1,6 +1,6 @@
-#include "entity/stage_type.hpp"
+#include "model/stage_type.hpp"
 
-#include "entity/registry.hpp"
+#include "model/registry.hpp"
 
 namespace kawa {
 

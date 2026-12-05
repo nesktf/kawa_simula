@@ -110,7 +110,8 @@ public:
   static LangKey of(std::string_view namespace_str, std::string_view value_str);
 
 public:
-  explicit LangKey(LangKeyView view) : _str{view._str}, _namespace_pos(view._namespace_pos) {}
+  explicit LangKey(LangKeyView view) :
+      _str{view._str}, _hash(view._hash), _namespace_pos(view._namespace_pos) {}
 
   LangKey(create_t, std::string&& str, u64 hash, u8 namespace_pos) :
       _str(std::move(str)), _hash(hash), _namespace_pos(namespace_pos) {}
