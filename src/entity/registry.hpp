@@ -1,6 +1,6 @@
 #pragma once
 
-#include "entity/player.hpp"
+#include "entity/player_entity.hpp"
 
 namespace kawa {
 

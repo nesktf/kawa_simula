@@ -1,7 +1,6 @@
 #pragma once
 
 #include "util/identifier.hpp"
-#include "util/optional.hpp"
 
 #include <sol/forward.hpp>
 
@@ -10,12 +9,6 @@ namespace kawa {
 class EntityRegistry;
 
 KAWA_SIZED_HANDLE(PlayerHooks, (5 * LUA_FUNC_SIZE), 8);
-
-enum PlayerId : u16 {
-  PLAYER_ID_NONE = 0xFFFF,
-};
-
-using NullPlayerId = NullInt<PlayerId, PLAYER_ID_NONE>;
 
 class PlayerType {
 private:

@@ -2,10 +2,14 @@
 
 #include "macro.h"
 
+#include "util/optional.hpp"
+
 #include <ntf/buffer.hpp>
 #include <ntf/expected.hpp>
 #include <ntf/unique.hpp>
 #include <ntf/vec.hpp>
+
+#include <ranmath/ran.hpp>
 
 #include <array>
 #include <cassert>
@@ -16,6 +20,9 @@
 namespace kawa {
 
 using namespace ntf::numdefs;
+
+using ran::Cmplxf32;
+using ran::Vec2f32;
 
 using ntf::Expected;
 using ntf::in_place;
@@ -141,5 +148,11 @@ using SvExpect = Expected<T, std::string_view>;
 
 static constexpr size_t LUA_VIEW_SIZE = 40; // sizeof(sol::state_view)
 static constexpr size_t LUA_FUNC_SIZE = 32; // sizeof(sol::protected_function)
+
+enum PlayerId : u16 {
+  PLAYER_ID_NONE = 0xFFFF,
+};
+
+using NullPlayerId = NullInt<PlayerId, PLAYER_ID_NONE>;
 
 } // namespace kawa

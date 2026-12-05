@@ -26,12 +26,19 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 set(SOURCE_FILES
   "${SRC_DIR}/main.cpp"
   "${SRC_DIR}/game.cpp"
-  "${SRC_DIR}/entity/player.cpp"
   "${SRC_DIR}/entity/registry.cpp"
+  "${SRC_DIR}/entity/player_entity.cpp"
   "${SRC_DIR}/stage/entity_manager.cpp"
+  "${SRC_DIR}/stage/player_entity.cpp"
   "${SRC_DIR}/stage/stage.cpp"
   "${SRC_DIR}/script/context.cpp"
   "${SRC_DIR}/script/entity_api.cpp"
+  "${SRC_DIR}/script/boss_api.cpp"
+  "${SRC_DIR}/script/enemy_api.cpp"
+  "${SRC_DIR}/script/item_api.cpp"
+  "${SRC_DIR}/script/laser_api.cpp"
+  "${SRC_DIR}/script/player_api.cpp"
+  "${SRC_DIR}/script/proj_api.cpp"
 )
 
 find_package(PkgConfig REQUIRED)

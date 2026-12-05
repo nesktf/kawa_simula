@@ -2,7 +2,13 @@
 
 #include "entity/registry.hpp"
 
+#include "script/boss_api.hpp"
+#include "script/enemy_api.hpp"
 #include "script/entity_api.hpp"
+#include "script/item_api.hpp"
+#include "script/laser_api.hpp"
+#include "script/player_api.hpp"
+#include "script/proj_api.hpp"
 #include "util/logger.hpp"
 
 namespace kawa {

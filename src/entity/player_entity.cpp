@@ -1,6 +1,6 @@
-#include "entity/player.hpp"
+#include "entity/player_entity.hpp"
 
-#include "script/entity_api.hpp"
+#include "script/player_api.hpp"
 
 namespace kawa {
 

@@ -1,6 +1,6 @@
 #include "entity/registry.hpp"
 
-#include "entity/player.hpp"
+#include "entity/player_entity.hpp"
 #include "util/sparse.hpp"
 
 #include <unordered_map>
