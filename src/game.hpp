@@ -1,21 +1,30 @@
 #pragma once
 
+#include "package/mod_loader.hpp"
+#include "package/save_store.hpp"
 #include "render/display.hpp"
 #include "script/context.hpp"
 #include "stage/stage.hpp"
 #include "util/optional.hpp"
 
+#include <filesystem>
+
 namespace kawa {
+
+struct GamePaths {
+  stdfs::path mods_dir;
+  stdfs::path saves_dir;
+};
 
 class GameContext final : public IDisplayListener {
 public:
   static GameContext& instance();
 
 public:
-  GameContext();
+  GameContext(GamePaths&& paths);
   ~GameContext();
-  NTF_NO_MOVE(GameContext);
-  NTF_NO_COPY(GameContext);
+  KAWA_NO_MOVE(GameContext);
+  KAWA_NO_COPY(GameContext);
 
 public:
   void init();
@@ -30,8 +39,11 @@ public:
   void on_char(u32 codepoint) override;
 
 public:
-  Optional<ScriptContext> _script;
+  GamePaths _paths;
   Display _display;
+  Optional<ScriptContext> _script;
+  ModPackageList _packages;
+  SaveStore _saves;
   Optional<Stage> _stage;
 };
 

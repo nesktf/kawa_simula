@@ -289,8 +289,7 @@ void load_archive(ModPackageList& packages, const stdfs::path& kawa_path, sol::s
                static_cast<i32>(archive.error()));
     return;
   }
-  const auto file_path = fmt::format("{}/modconfig.lua", kawa_path.c_str());
-  auto file = open_zip_file(archive->get(), file_path.c_str());
+  auto file = open_zip_file(archive->get(), "modconfig.lua");
   if (!file) {
     kawa_error("Failed to open modconfig.lua in package '{}' (code: {})", kawa_path.c_str(),
                static_cast<i32>(file.error()));
@@ -396,14 +395,14 @@ void load_archive(ModPackageList& packages, const stdfs::path& kawa_path, sol::s
 
 } // namespace
 
-std::future<ModPackageList> ModPackageList::scan_and_load(const stdfs::path& mods_dir) {
-  std::packaged_task<ModPackageList()> task{[mods_dir]() -> ModPackageList {
-    ModPackageList res;
-
+void ModPackageList::scan_and_load(const stdfs::path& mods_dir, ModPackageList& packages,
+                                   std::atomic<bool>& ready) {
+  self.thread = std::thread{[mods_dir, &packages, &ready]() {
     std::error_code ec;
     if (!stdfs::exists(mods_dir, ec) || !stdfs::is_directory(mods_dir, ec)) {
       kawa_error("Mod directory '{}' not found", mods_dir.c_str());
-      return res;
+      ready.store(true);
+      return;
     }
 
     Vec<stdfs::path> archives;
@@ -419,13 +418,10 @@ std::future<ModPackageList> ModPackageList::scan_and_load(const stdfs::path& mod
 
     sol::state lua;
     for (const auto& path : archives) {
-      load_archive(res, path, lua);
+      load_archive(packages, path, lua);
     }
-    return res;
+    ready.store(true);
   }};
-  auto fut = task.get_future();
-  self.thread = std::thread{std::move(task)};
-  return fut;
 }
 
 } // namespace kawa

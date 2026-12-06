@@ -4,7 +4,6 @@
 #include "util/identifier.hpp"
 
 #include <filesystem>
-#include <future>
 
 namespace kawa {
 
@@ -89,7 +88,8 @@ public:
   };
 
 public:
-  static std::future<ModPackageList> scan_and_load(const stdfs::path& mod_path);
+  static void scan_and_load(const stdfs::path& mod_path, ModPackageList& packages,
+                            std::atomic<bool>& ready);
   static void finalize_thread();
 
 public:

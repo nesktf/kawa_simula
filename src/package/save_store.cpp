@@ -178,7 +178,7 @@ void SaveStore::load_saves(const stdfs::path& saves_dir) {
   }
 }
 
-void SaveStore::sync_saves(const stdfs::path& saves_dir) const {
+void SaveStore::sync_saves(const stdfs::path& saves_dir) {
   std::error_code ec;
   stdfs::create_directories(saves_dir, ec);
 
@@ -210,7 +210,7 @@ void SaveStore::save(std::string_view mod_id, std::string_view key, const SaveVa
   std::string key_str{key};
 
   std::lock_guard l{_store_mtx};
-  _store[mod][key_str] = value;
+  _store[mod].insert_or_assign(key_str, value);
 }
 
 bool SaveStore::erase(std::string_view mod_id, std::string_view key) {
@@ -231,7 +231,7 @@ bool SaveStore::erase(std::string_view mod_id, std::string_view key) {
   return true;
 }
 
-Optional<SaveValue> SaveStore::load(std::string_view mod_id, std::string_view key) const {
+Optional<SaveValue> SaveStore::load(std::string_view mod_id, std::string_view key) {
   const auto mod = ModIdStr::from_view(mod_id);
   if (mod.size() != mod_id.size()) {
     kawa_error("Invalid mod name '{}' in SaveStore", mod_id);

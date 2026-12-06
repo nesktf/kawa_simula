@@ -1,15 +1,23 @@
 #include "game.hpp"
 
+// #include "assets/asset_manager.hpp"
+#include "model/registry.hpp"
+#include "package/mod_loader.hpp"
 #include "util/logger.hpp"
 
 #include <glad/glad.h>
 
+#include <atomic>
+
 namespace kawa {
 
-GameContext::GameContext() : _script(), _display(), _stage() {}
+GameContext::GameContext(GamePaths&& paths) :
+    _paths(std::move(paths)), _display(), _script(), _saves(), _stage() {}
 
 GameContext::~GameContext() {
   _stage.reset();
+  EntityRegistry::destroy();
+  // AssetManager::destroy();
   _display.destroy();
   _script.reset();
   kawa_info("bye bye! (in mario voice)");
@@ -50,13 +58,74 @@ void GameContext::init() {
     kawa_panic("Failed to initialize GLAD");
   }
 
+  // AssetManager::initialize();
+  EntityRegistry::initialize();
   _script = ScriptContext::create();
   kawa_info("Script context initialized");
 
   kawa_info("Ohayou1!1!!!");
 }
 
-void GameContext::run() {}
+namespace {
+
+void load_mods(ModPackageList& packages, const GamePaths& paths) {
+  enum LoadState {
+    INITIAL_LOADING,
+    LOADING_ASSETS,
+    MOD_SETUP,
+  } _state = INITIAL_LOADING;
+
+  std::atomic<bool> list_ready{false};
+  ModPackageList::scan_and_load(paths.mods_dir, packages, list_ready);
+
+  while (!list_ready.load()) {
+    // TODO: render keiki_cuisine here
+  }
+  ModPackageList::finalize_thread();
+
+  kawa_info("Mod list:");
+  for (const auto& package : packages.mods) {
+    kawa_info("- id: {}", package.id);
+    kawa_info("- author: {}", package.author);
+    kawa_info("- entrypoint: {}", package.entrypoint);
+    kawa_info("- name: {}", packages.lang_store.translate(package.name_key));
+    if (package.desc_key) {
+      kawa_info("- desc: {}", packages.lang_store.translate(*package.desc_key));
+    }
+    kawa_info("");
+  }
+
+  kawa_info("assets:");
+  for (const auto& [mod_id, asset] : packages.assets) {
+    kawa_info("- sprites:");
+    for (const auto& sprite : asset.sprites) {
+      kawa_info("  - id: {}", sprite.id.as_view());
+      kawa_info("  - path: {}", sprite.path.c_str());
+    }
+    kawa_info("- atlases:");
+    for (const auto& atlas : asset.atlases) {
+      kawa_info("  - path: {}", atlas.path.c_str());
+      kawa_info("  - count: {}", atlas.sprite.size());
+    }
+    kawa_info("- fonts:");
+    for (const auto& font : asset.fonts) {
+      kawa_info("  - id: {}", font.id.as_view());
+      kawa_info("  - path: {}", font.path.c_str());
+    }
+  }
+
+  _state = LOADING_ASSETS;
+  // TODO: load assets here...
+
+  _state = MOD_SETUP;
+  // TODO: run mod scripts here...
+}
+
+} // namespace
+
+void GameContext::run() {
+  load_mods(_packages, _paths);
+}
 
 void GameContext::on_fb_resize(i32 width, i32 height) {
   KAWA_UNUSED(width);

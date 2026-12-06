@@ -55,7 +55,7 @@ class SaveStore {
 public:
   static constexpr u32 MAX_DEPTH = 32;
   using ModIdStr = InlineString<NamespacedKey::MAX_NAMESPACE_LENGTH + 1>;
-  using StoreMap = std::unordered_map<ModIdStr, SaveMap, ModIdStr::Hash>;
+  using StoreMap = std::unordered_map<ModIdStr, SaveMap, ModIdStr::Hash, ModIdStr::Equals>;
 
 public:
   static SaveExpect<void> serialize(std::ostream& str, const ModIdStr& mod_id, const SaveMap& map);
@@ -66,12 +66,12 @@ public:
 
 public:
   void load_saves(const stdfs::path& saves_dir);
-  void sync_saves(const stdfs::path& saves_dir) const;
+  void sync_saves(const stdfs::path& saves_dir);
 
 public:
   void save(std::string_view mod_id, std::string_view key, const SaveValue& value);
   bool erase(std::string_view mod_id, std::string_view key);
-  Optional<SaveValue> load(std::string_view mod_id, std::string_view key) const;
+  Optional<SaveValue> load(std::string_view mod_id, std::string_view key);
 
 private:
   StoreMap _store;
