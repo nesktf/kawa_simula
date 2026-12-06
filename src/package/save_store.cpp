@@ -71,7 +71,7 @@ bool encode_value(std::ostream& str, const SaveValue& save, u32 depth) {
           write_pod(str, std::get<i64>(k));
         } else {
           write_pod(str, (u8)KeyTag::String);
-          write_pod(str, std::get<std::string>(k));
+          write_str(str, std::get<std::string>(k));
         }
         if (!encode_value(str, v, depth + 1)) {
           return false;
@@ -82,6 +82,115 @@ bool encode_value(std::ostream& str, const SaveValue& save, u32 depth) {
     return false;
   };
   return std::visit(visitor, save.data);
+}
+
+template<typename T>
+bool read_pod(std::istream& str, T& out) {
+  alignas(T) u8 data[sizeof(T)];
+  str.read(reinterpret_cast<char*>(data), sizeof(data));
+  if (str.gcount() != static_cast<std::streamsize>(sizeof(data))) {
+    return false;
+  }
+  std::memcpy(&out, data, sizeof(T));
+  return true;
+}
+
+bool read_str(std::istream& str, std::string& out) {
+  u32 len = 0;
+  if (!read_pod(str, len)) {
+    return false;
+  }
+
+  static constexpr u32 MAX_STR_LEN = 16 * 1024 * 1024;
+  if (len > MAX_STR_LEN) {
+    return false;
+  }
+  out.resize(len);
+  if (len > 0) {
+    str.read(out.data(), static_cast<std::streamsize>(len));
+    if (str.gcount() != static_cast<std::streamsize>(len)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+SaveExpect<SaveValue> decode_value(std::istream& str, u32 depth) {
+  if (depth > SaveStore::MAX_DEPTH) {
+    return {unexpect, SaveError::DepthExceeded};
+  }
+  u8 tag_raw = 0;
+  if (!read_pod(str, tag_raw)) {
+    return {unexpect, SaveError::InvalidFormat};
+  }
+  switch (static_cast<Tag>(tag_raw)) {
+    case Tag::Bool: {
+      u8 v = 0;
+      if (!read_pod(str, v)) {
+        return {unexpect, SaveError::InvalidFormat};
+      }
+      return SaveValue{v != 0};
+    }
+    case Tag::Integer: {
+      i64 v = 0;
+      if (!read_pod(str, v)) {
+        return {unexpect, SaveError::InvalidFormat};
+      }
+      return SaveValue{v};
+    }
+    case Tag::Float: {
+      f64 v = 0.0;
+      if (!read_pod(str, v)) {
+        return {unexpect, SaveError::InvalidFormat};
+      }
+      return SaveValue{v};
+    }
+    case Tag::String: {
+      std::string s;
+      if (!read_str(str, s)) {
+        return {unexpect, SaveError::InvalidFormat};
+      }
+      return SaveValue{std::move(s)};
+    }
+    case Tag::Table: {
+      u32 count = 0;
+      if (!read_pod(str, count)) {
+        return {unexpect, SaveError::InvalidFormat};
+      }
+      SaveTable table;
+      table.reserve(std::min<u32>(count, 1024u));
+      for (u32 i = 0; i < count; ++i) {
+        u8 ktag_raw = 0;
+        if (!read_pod(str, ktag_raw)) {
+          return {unexpect, SaveError::InvalidFormat};
+        }
+        SaveKey key;
+        if (static_cast<KeyTag>(ktag_raw) == KeyTag::Int) {
+          i64 ik = 0;
+          if (!read_pod(str, ik)) {
+            return {unexpect, SaveError::InvalidFormat};
+          }
+          key = ik;
+        } else if (static_cast<KeyTag>(ktag_raw) == KeyTag::String) {
+          std::string sk;
+          if (!read_str(str, sk)) {
+            return {unexpect, SaveError::InvalidFormat};
+          }
+          key = std::move(sk);
+        } else {
+          return {unexpect, SaveError::InvalidFormat};
+        }
+
+        auto val = decode_value(str, depth + 1);
+        if (!val) {
+          return {unexpect, val.error()};
+        }
+        table.emplace_back(std::move(key), std::move(*val));
+      }
+      return SaveValue{std::move(table)};
+    }
+  }
+  return {unexpect, SaveError::InvalidFormat};
 }
 
 } // namespace
@@ -105,43 +214,58 @@ SaveExpect<void> SaveStore::serialize(std::ostream& str, const ModIdStr& mod_id,
   }
 }
 
-SaveExpect<void> SaveStore::deserialize(std::istream& str, ModIdStr& mod_id, SaveMap& map) {
+auto SaveStore::deserialize(std::istream& str) -> SaveExpect<LoadResult> {
   try {
     // check magic number
     Array<char, KAWASAV_MAGIC.size()> buff{};
     str.read(buff.data(), KAWASAV_MAGIC.size());
-    if (std::memcmp(buff.data(), KAWASAV_MAGIC.data(), buff.size()) != 0) {
+    if (str.gcount() != static_cast<std::streamsize>(KAWASAV_MAGIC.size()) ||
+        std::memcmp(buff.data(), KAWASAV_MAGIC.data(), buff.size()) != 0) {
       return {unexpect, SaveError::InvalidFormat};
     }
 
     // check version
-    str.read(buff.data(), 1);
-    if ((u8)buff[0] != FORMAT_VERSION) {
+    u8 version = 0;
+    if (!read_pod(str, version) || version != FORMAT_VERSION) {
       return {unexpect, SaveError::InvalidFormat};
     }
 
     // load mod id string
-    str.read(buff.data(), sizeof(u32));
-    u32 mod_id_len;
-    std::memcpy(&mod_id_len, buff.data(), sizeof(u32));
+    u32 mod_id_len = 0;
+    if (!read_pod(str, mod_id_len)) {
+      return {unexpect, SaveError::InvalidFormat};
+    }
     if (mod_id_len > NamespacedKey::MAX_NAMESPACE_LENGTH) {
       return {unexpect, SaveError::InvalidModId};
     }
     Array<char, NamespacedKey::MAX_NAMESPACE_LENGTH> id_buff{};
     str.read(id_buff.data(), mod_id_len);
+    if (str.gcount() != static_cast<std::streamsize>(mod_id_len)) {
+      return {unexpect, SaveError::InvalidFormat};
+    }
     std::string_view id_view{id_buff.data(), mod_id_len};
     if (!ModPackageList::validate_mod_id(id_view)) {
       return {unexpect, SaveError::InvalidModId};
     }
 
-    mod_id = ModIdStr::from_view(id_view);
-    kawa_assert(mod_id.size() == mod_id_len);
-    kawa_assert(mod_id.size() <= NamespacedKey::MAX_NAMESPACE_LENGTH);
+    // load the actual data
+    SaveMap parsed;
+    while (str.peek() != std::char_traits<char>::eof()) {
+      std::string key;
+      if (!read_str(str, key)) {
+        return {unexpect, SaveError::InvalidFormat};
+      }
+      auto val = decode_value(str, 0);
+      if (!val) {
+        return {unexpect, val.error()};
+      }
+      parsed.insert_or_assign(std::move(key), std::move(*val));
+    }
 
-    // TODO: parse tables
-    KAWA_UNUSED(map);
-
-    return {};
+    SaveExpect<LoadResult> res{in_place, ModIdStr::from_view(id_view), std::move(parsed)};
+    kawa_assert(res->mod_id.size() == mod_id_len);
+    kawa_assert(res->mod_id.size() <= NamespacedKey::MAX_NAMESPACE_LENGTH);
+    return res;
   } catch (...) {
     return {unexpect, SaveError::IoError};
   }
@@ -166,15 +290,13 @@ void SaveStore::load_saves(const stdfs::path& saves_dir) {
       kawa_error("Failed to open save file '{}'", file.path().c_str());
       continue;
     }
-    ModIdStr mod_id;
-    SaveMap map;
-    auto res = deserialize(fstr, mod_id, map);
+    auto res = deserialize(fstr);
     if (!res) {
       kawa_error("Failed to parse save file '{}' (code: {})", file.path().c_str(),
                  static_cast<u32>(res.error()));
       continue;
     }
-    _store.insert_or_assign(mod_id, std::move(map));
+    _store.insert_or_assign(res->mod_id, std::move(res->map));
   }
 }
 
@@ -187,7 +309,7 @@ void SaveStore::sync_saves(const stdfs::path& saves_dir) {
     if (save_map.empty()) {
       continue; // don't save anything if we don't have any data
     }
-    const auto file_path = saves_dir / mod_id.as_view() / ".kawasav";
+    const auto file_path = saves_dir / (std::string(mod_id.as_view()) + ".kawasav");
     std::ofstream fstr(file_path, std::ios::binary);
     if (!fstr.is_open()) {
       kawa_error("Failed to open save file '{}'", file_path.c_str());

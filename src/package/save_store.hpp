@@ -57,9 +57,14 @@ public:
   using ModIdStr = InlineString<NamespacedKey::MAX_NAMESPACE_LENGTH + 1>;
   using StoreMap = std::unordered_map<ModIdStr, SaveMap, ModIdStr::Hash, ModIdStr::Equals>;
 
+  struct LoadResult {
+    ModIdStr mod_id;
+    SaveMap map;
+  };
+
 public:
   static SaveExpect<void> serialize(std::ostream& str, const ModIdStr& mod_id, const SaveMap& map);
-  static SaveExpect<void> deserialize(std::istream& str, ModIdStr& mod_id, SaveMap& map);
+  static SaveExpect<LoadResult> deserialize(std::istream& str);
 
 public:
   SaveStore();
