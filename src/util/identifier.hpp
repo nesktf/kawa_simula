@@ -16,13 +16,15 @@ public:
   };
 
 public:
-  static constexpr size_t MAX_KEY_LENGTH = 64;
-  using KeyString = InlineString<MAX_KEY_LENGTH>;
+  static constexpr size_t MAX_NAMESPACE_LENGTH = 24;
+  static constexpr size_t MAX_NAME_LENGTH = 38;
+  static constexpr size_t BUFF_LENGTH = MAX_NAMESPACE_LENGTH + MAX_NAME_LENGTH + 2; // colon + null
+  using KeyString = InlineString<BUFF_LENGTH>;
 
 public:
-  static SvExpect<NamespacedKey> parse(std::string_view str);
-  static SvExpect<NamespacedKey> resolve(std::string_view str, std::string_view default_ns);
-  static NamespacedKey of(std::string_view namespace_str, std::string_view name_str);
+  static Optional<NamespacedKey> parse(std::string_view str);
+  static Optional<NamespacedKey> resolve(std::string_view ns_str, std::string_view name_str);
+  static NamespacedKey of(std::string_view ns_str, std::string_view name_str);
 
 public:
   NamespacedKey(create_t, const KeyString& key, u8 colon_pos, u64 hash) noexcept :
@@ -106,7 +108,8 @@ public:
   };
 
 public:
-  static SvExpect<LangKey> parse(std::string_view str);
+  static Optional<LangKey> parse(std::string_view str);
+  static Optional<LangKey> resolve(std::string_view ns_str, std::string_view val_str);
   static LangKey of(std::string_view namespace_str, std::string_view value_str);
 
 public:

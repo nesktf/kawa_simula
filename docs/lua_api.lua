@@ -1784,7 +1784,7 @@ local ModBGMEntry = {}
 ---@field file string path to audio file in mod package
 ---@field volume? number base gain multiplier 0..1 (default 1.0)
 ---@field cooldown? integer min ticks between triggers
----@field is_loop? boolean mark as loopable for `kawa.sfx_play_loop(name)`
+---@field loop? boolean mark as loopable for `kawa.sfx_play_loop(name)`
 local ModSFXEntry = {}
 
 ---table returned by `modconfig.lua` at the root of a mod package
