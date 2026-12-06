@@ -5,7 +5,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 project(kawa_simula CXX C)
 
-option(KAWA_BUILD_TESTS "Build tests" OFF)
+option(KAWA_BUILD_TESTS "Build tests" ON)
 
 set(LIB_INCLUDE)
 set(LIB_LINK)
