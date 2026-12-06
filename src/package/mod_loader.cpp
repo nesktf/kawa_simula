@@ -26,6 +26,19 @@ void ModPackageList::finalize_thread() {
   }
 }
 
+bool ModPackageList::validate_mod_id(std::string_view mod_id) {
+  if (mod_id.empty() || mod_id.size() > NamespacedKey::MAX_NAMESPACE_LENGTH) {
+    return false;
+  }
+  for (char c : mod_id) {
+    const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+    if (!ok) {
+      return false;
+    }
+  }
+  return true;
+}
+
 namespace {
 
 using ModManifestData = ModPackageList::ManifestData;
@@ -341,19 +354,6 @@ void load_archive(ModPackageList& packages, const stdfs::path& kawa_path, sol::s
     return;
   }
 
-  const auto valid_mod_id = [](std::string_view id) -> bool {
-    if (id.empty() || id.size() > NamespacedKey::MAX_NAMESPACE_LENGTH) {
-      return false;
-    }
-    for (char c : id) {
-      const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
-      if (!ok) {
-        return false;
-      }
-    }
-    return true;
-  };
-
   auto cfg = cfg_res.get<sol::table>();
   auto id = cfg.get_or<std::string>("id", "");
   auto author = cfg.get_or<std::string>("author", "");
@@ -363,7 +363,7 @@ void load_archive(ModPackageList& packages, const stdfs::path& kawa_path, sol::s
   const auto name_raw = cfg.get_or<std::string>("name", "");
   const auto desc_raw = cfg.get_or<std::string>("desc", "");
 
-  if (!valid_mod_id(id) || author.empty() || name_raw.empty()) {
+  if (!ModPackageList::validate_mod_id(id) || author.empty() || name_raw.empty()) {
     kawa_error("Invalid modconfig.lua manifest in package '{}'", kawa_path.c_str());
     return;
   }

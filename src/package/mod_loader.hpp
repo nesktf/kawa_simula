@@ -12,6 +12,9 @@ namespace stdfs = std::filesystem;
 
 struct ModPackageList {
 public:
+  static bool validate_mod_id(std::string_view mod_id);
+
+public:
   struct ManifestData {
     stdfs::path kawa_path;
     ZZipDir archive;
