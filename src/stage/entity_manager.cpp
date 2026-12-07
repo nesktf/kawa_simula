@@ -2,15 +2,9 @@
 
 #include "model/registry.hpp"
 
-#include "script/boss_api.hpp"
-#include "script/enemy_api.hpp"
-#include "script/entity_api.hpp"
-#include "script/item_api.hpp"
-#include "script/laser_api.hpp"
-#include "script/player_api.hpp"
-#include "script/proj_api.hpp"
 #include "util/logger.hpp"
 
+#if 0
 namespace kawa {
 
 void StageEntity::spawn_n_proj(EntityManager& manager, u32 count, Vec<EntityHandle>& handles,
@@ -144,3 +138,5 @@ NullRef<const StageEntity> EntityManager::entity_at(EntityHandle h) const {
 }
 
 } // namespace kawa
+
+#endif

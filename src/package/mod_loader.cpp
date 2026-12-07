@@ -1,5 +1,6 @@
 #include "package/mod_loader.hpp"
 
+#include "script/context.hpp"
 #include "util/identifier.hpp"
 #include "util/logger.hpp"
 
@@ -26,22 +27,8 @@ void ModPackageList::finalize_thread() {
   }
 }
 
-bool ModPackageList::validate_mod_id(std::string_view mod_id) {
-  if (mod_id.empty() || mod_id.size() > NamespacedKey::MAX_NAMESPACE_LENGTH) {
-    return false;
-  }
-  for (char c : mod_id) {
-    const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
-    if (!ok) {
-      return false;
-    }
-  }
-  return true;
-}
-
 namespace {
 
-using ModManifestData = ModPackageList::ManifestData;
 using ModSpriteEntry = ModPackageList::SpriteEntry;
 using ModFontEntry = ModPackageList::FontEntry;
 using ModAtlasSpriteEntry = ModPackageList::AtlasSpriteEntry;
@@ -296,53 +283,20 @@ void load_archive(ModPackageList& packages, const stdfs::path& kawa_path, sol::s
     return;
   }
 
-  sol::protected_function cfg_chunk;
-  {
-    struct ReaderState {
-      ZZIP_FILE* fp;
-      char buf[2048];
-      bool error;
-    } st{};
-
-    st.fp = file->get();
-
-    const lua_Reader reader = +[](lua_State* L, void* user, size_t* size) -> const char* {
-      auto& st = *static_cast<ReaderState*>(user);
-      KAWA_UNUSED(L);
-      const auto n = zzip_file_read(st.fp, st.buf, sizeof(st.buf));
-      if (n < 0) {
-        st.error = true;
-        *size = 0;
-        return nullptr;
-      }
-      if (n == 0) {
-        *size = 0;
-        return nullptr;
-      }
-      *size = static_cast<size_t>(n);
-      return st.buf;
-    };
-
-    const auto cname = fmt::format("@/{}:modconfig.lua", kawa_path.c_str());
-    const auto L = lua.lua_state();
-    const DeferFn pop_def = [&]() {
-      lua_pop(L, 1); // make sure to pop the error/function from the stack
-    };
-    const int status = lua_load(L, reader, &st, cname.c_str(), "t");
-    if (status != 0 || st.error) {
-      const char* err = lua_tostring(L, -1);
-      kawa_error("Failed to load modconfig.lua in package '{}': {}", kawa_path.c_str(), err);
-      return;
-    }
-
-    cfg_chunk = sol::protected_function{L, -1};
+  LuaZipReader reader(file->get());
+  const auto cname = fmt::format("@{}:modconfig.lua", kawa_path.c_str());
+  auto cfg_chunk = reader.read_file(lua.lua_state(), cname);
+  if (!cfg_chunk) {
+    kawa_error("Failed to load modconfig.lua in package '{}': {}", kawa_path.c_str(),
+               cfg_chunk.error());
+    return;
   }
 
   sol::environment cfg_env(lua, sol::create);
   cfg_env["_G"] = cfg_env;
-  sol::set_environment(cfg_env, cfg_chunk);
+  sol::set_environment(cfg_env, *cfg_chunk);
 
-  auto cfg_res = cfg_chunk();
+  auto cfg_res = (*cfg_chunk)();
   if (!cfg_res.valid() || cfg_res.get_type() != sol::type::table) {
     if (!cfg_res.valid()) {
       sol::error e = cfg_res;
@@ -354,7 +308,7 @@ void load_archive(ModPackageList& packages, const stdfs::path& kawa_path, sol::s
   }
 
   auto cfg = cfg_res.get<sol::table>();
-  auto id = cfg.get_or<std::string>("id", "");
+  const auto id = cfg.get_or<std::string>("id", "");
   auto author = cfg.get_or<std::string>("author", "");
   auto version = cfg.get_or<std::string>("version", "");
   auto entrypoint = cfg.get_or<std::string>("entrypoint", "main.lua");
@@ -362,25 +316,26 @@ void load_archive(ModPackageList& packages, const stdfs::path& kawa_path, sol::s
   const auto name_raw = cfg.get_or<std::string>("name", "");
   const auto desc_raw = cfg.get_or<std::string>("desc", "");
 
-  if (!ModPackageList::validate_mod_id(id) || author.empty() || name_raw.empty()) {
+  const auto mod_id = ModId::parse(id);
+  if (!mod_id || author.empty() || name_raw.empty()) {
     kawa_error("Invalid modconfig.lua manifest in package '{}'", kawa_path.c_str());
     return;
   }
 
   auto it = std::find_if(packages.mods.begin(), packages.mods.end(),
-                         [&](const ModManifestData& mod) -> bool { return mod.id == id; });
+                         [&](const ModManifest& mod) -> bool { return mod.id.as_view() == id; });
   if (it != packages.mods.end()) {
     kawa_error("Duplicate mod id '{}' in package '{}'", id, kawa_path.c_str());
     return;
   }
 
-  const size_t lang_count = packages.lang_store.load_from_zip(archive->get(), id, lang_dir);
+  const size_t lang_count = packages.lang_store.load_from_zip(archive->get(), *mod_id, lang_dir);
   kawa_debug("Mod manifest for package '{}' loaded, {} lang entries", id, lang_count);
 
-  ModManifestData mod{
+  ModManifest mod{
     .kawa_path = kawa_path,
     .archive = *std::move(archive),
-    .id = id,
+    .id = *mod_id,
     .author = std::move(author),
     .name_key = LangKey::of(id, name_raw),
     .desc_key =
@@ -388,6 +343,8 @@ void load_archive(ModPackageList& packages, const stdfs::path& kawa_path, sol::s
     .version = std::move(version),
     .entrypoint = std::move(entrypoint),
   };
+  kawa_assert(mod.id.as_view() == id);
+
   auto assets = parse_package_assets(id, mod.archive.get(), cfg);
   packages.mods.push_back(std::move(mod));
   packages.assets.try_emplace(std::move(id), std::move(assets));
@@ -417,6 +374,7 @@ void ModPackageList::scan_and_load(const stdfs::path& mods_dir, ModPackageList& 
     // std::sort(archives.begin(), archives.end());
 
     sol::state lua;
+    lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::math, sol::lib::bit32);
     for (const auto& path : archives) {
       load_archive(packages, path, lua);
     }

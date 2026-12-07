@@ -10,7 +10,7 @@ using namespace kawa;
 namespace stdfs = std::filesystem;
 
 TEST_CASE("SaveStore serialize and deserialize from data stream", "[package/save]") {
-  const auto mod_id = SaveStore::ModIdStr::from_view("kawa_testmod");
+  const auto mod_id = ModId::of("kawa_testmod");
 
   SaveMap input;
   input.insert_or_assign("flag", SaveValue{true});
@@ -81,7 +81,7 @@ TEST_CASE("SaveStore deserialize error handling", "[package/save]") {
     SaveMap map;
     map.insert_or_assign("deep", std::move(deep));
     std::stringstream ss(std::ios::in | std::ios::out | std::ios::binary);
-    auto res = SaveStore::serialize(ss, SaveStore::ModIdStr::from_view("test_mod"), map);
+    auto res = SaveStore::serialize(ss, ModId::of("test_mod"), map);
     REQUIRE_FALSE(res.has_value());
     CHECK(res.error() == SaveError::DepthExceeded);
   }

@@ -16,8 +16,8 @@ public:
   LangStore();
 
 public:
-  size_t load_stream(std::istream& stream, std::string_view mod_id);
-  size_t load_from_zip(ZZIP_DIR* dir, std::string_view mod_id, std::string_view lang_dir = "lang");
+  size_t load_stream(std::istream& stream, const ModId& mod_id);
+  size_t load_from_zip(ZZIP_DIR* dir, const ModId& mod_id, std::string_view lang_dir = "lang");
   Optional<std::string_view> lookup(LangKeyView key) const;
   std::string_view translate(LangKeyView key) const;
 

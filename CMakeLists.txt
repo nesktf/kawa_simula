@@ -44,14 +44,14 @@ set(ENGINE_SOURCES
   "${SRC_DIR}/stage/player_entity.cpp"
   "${SRC_DIR}/stage/stage.cpp"
   "${SRC_DIR}/script/context.cpp"
-  "${SRC_DIR}/script/lua_types.cpp"
-  "${SRC_DIR}/script/entity_api.cpp"
   "${SRC_DIR}/script/boss_api.cpp"
   "${SRC_DIR}/script/enemy_api.cpp"
   "${SRC_DIR}/script/item_api.cpp"
   "${SRC_DIR}/script/laser_api.cpp"
   "${SRC_DIR}/script/player_api.cpp"
   "${SRC_DIR}/script/proj_api.cpp"
+  "${SRC_DIR}/script/task_api.cpp"
+  "${SRC_DIR}/script/stage_api.cpp"
 )
 
 # entrypoint & windowing sources

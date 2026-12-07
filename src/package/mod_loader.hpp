@@ -9,30 +9,27 @@ namespace kawa {
 
 namespace stdfs = std::filesystem;
 
+struct ModManifest {
+  stdfs::path kawa_path;
+  ZZipDir archive;
+  ModId id;
+  std::string author;
+  LangKey name_key;
+  Optional<LangKey> desc_key;
+  std::string version;
+  std::string entrypoint;
+};
+
 struct ModPackageList {
 public:
-  static bool validate_mod_id(std::string_view mod_id);
-
-public:
-  struct ManifestData {
-    stdfs::path kawa_path;
-    ZZipDir archive;
-    std::string id;
-    std::string author;
-    LangKey name_key;
-    Optional<LangKey> desc_key;
-    std::string version;
-    std::string entrypoint;
-  };
-
   struct SpriteEntry {
-    ZZIP_DIR* archive; // owned by ManifestData
+    ZZIP_DIR* archive; // owned by ModManifest
     stdfs::path path;  // relative to archive root
     NamespacedKey id;
   };
 
   struct FontEntry {
-    ZZIP_DIR* archive; // owned by ManifestData
+    ZZIP_DIR* archive; // owned by ModManifest
     stdfs::path path;  // relative to archive root
     NamespacedKey id;
     u32 pixel_size;
@@ -45,7 +42,7 @@ public:
   };
 
   struct AtlasEntry {
-    ZZIP_DIR* archive; // owned by ManifestData
+    ZZIP_DIR* archive; // owned by ModManifest
     stdfs::path path;  // relative to archive root
     Vec<AtlasSpriteEntry> sprite;
   };
@@ -58,7 +55,7 @@ public:
   };
 
   struct BGMEntry {
-    ZZIP_DIR* archive; // owned by ManifestData
+    ZZIP_DIR* archive; // owned by ModManifest
     stdfs::path path;  // relative to archive root
     NamespacedKey id;
     Optional<LangKey> title;
@@ -70,7 +67,7 @@ public:
   };
 
   struct SFXEntry {
-    ZZIP_DIR* archive; // owned by ManifestData
+    ZZIP_DIR* archive; // owned by ModManifest
     stdfs::path path;  // relative to archive root
     NamespacedKey id;
     u32 cooldown;
@@ -94,7 +91,7 @@ public:
 
 public:
   LangStore lang_store;
-  Vec<ManifestData> mods;
+  Vec<ModManifest> mods;
   std::unordered_map<std::string, AssetList> assets;
 };
 

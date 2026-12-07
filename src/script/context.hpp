@@ -4,27 +4,74 @@
 
 #include <sol/forward.hpp>
 
+#include <zzip/zzip.h>
+
 namespace kawa {
+
+// static constexpr size_t LUA_VIEW_SIZE = 40; // sizeof(sol::state_view)
+static constexpr size_t LUA_FUNC_SIZE = 32; // sizeof(sol::protected_function)
+
+KAWA_SIZED_HANDLE(LuaFuncStorage, LUA_FUNC_SIZE, 8);
+
+// always valid function ref (opaque to avoid including sol)
+class LuaFuncRef {
+public:
+  static Optional<LuaFuncRef> from_object(const sol::object& obj);
+
+public:
+  explicit LuaFuncRef(const sol::protected_function& func);
+  ~LuaFuncRef() noexcept;
+  LuaFuncRef(LuaFuncRef&& other) noexcept;
+  LuaFuncRef& operator=(LuaFuncRef&& other) noexcept;
+  KAWA_NO_COPY(LuaFuncRef);
+
+public:
+  LuaFuncRef& assign(const sol::protected_function& func);
+
+  sol::protected_function func() const;
+
+  bool moved_from() const noexcept;
+
+private:
+  LuaFuncStorageBuff _storage;
+};
+
+class LuaZipReader {
+public:
+  LuaZipReader(ZZIP_FILE* fp);
+
+public:
+  auto read_file(lua_State* L, const std::string& cname)
+    -> Expected<sol::protected_function, std::string>;
+
+private:
+  ZZIP_FILE* _fp;
+  char _buff[2048];
+  bool _error;
+};
 
 class LuaContext;
 
+struct LuaDeleter {
+  void operator()(LuaContext* lua) noexcept; // to avoid including sol
+};
+
+using UnqLuaContext = Unq<LuaContext, LuaDeleter>;
+
+class LangStore;
+class SaveStore;
+class ModManifest;
+
 class ScriptContext {
-private:
-  struct create_t {};
+public:
+  ScriptContext() noexcept : _ctx() {}
 
 public:
-  struct LuaDeleter {
-    void operator()(LuaContext* lua) noexcept;
-  };
-
-public:
-  static ScriptContext create();
-
-public:
-  ScriptContext(create_t, Unq<LuaContext, LuaDeleter>&& lua) noexcept : _lua(std::move(lua)) {}
+  void init(LangStore& lang, SaveStore& saves, Span<const ModManifest> mods);
+  void reset();
 
 private:
-  Unq<LuaContext, LuaDeleter> _lua;
+  UnqLuaContext _ctx;
 };
 
 } // namespace kawa

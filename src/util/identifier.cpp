@@ -29,6 +29,18 @@ constexpr bool is_lang_value_char(char c) noexcept {
          c == '-' || c == '.';
 }
 
+bool validate_mod_id(std::string_view mod_id) {
+  if (mod_id.empty() || mod_id.size() > ModId::MAX_LENGTH) {
+    return false;
+  }
+  for (char c : mod_id) {
+    if (!is_namespace_char(c)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 } // namespace
 
 Optional<NamespacedKey> NamespacedKey::parse(std::string_view str) {
@@ -68,16 +80,23 @@ Optional<NamespacedKey> NamespacedKey::parse(std::string_view str) {
 
 Optional<NamespacedKey> NamespacedKey::resolve(std::string_view ns_str,
                                                std::string_view name_str) {
-  if (name_str.empty() || ns_str.empty()) {
+  if (!validate_mod_id(ns_str)) {
     return nullopt;
   }
-  if (ns_str.size() > MAX_NAMESPACE_LENGTH) {
-    return nullopt;
-  }
-  if (name_str.size() > MAX_NAME_LENGTH) {
+  if (name_str.empty() || name_str.size() > MAX_NAME_LENGTH) {
     return nullopt;
   }
   auto combined = KeyString::from_view(ns_str);
+  combined.append(":");
+  combined.append(name_str);
+  return parse(combined.as_view());
+}
+
+Optional<NamespacedKey> NamespacedKey::resolve(const ModId& id, std::string_view name_str) {
+  if (name_str.empty() || name_str.size() > MAX_NAME_LENGTH) {
+    return nullopt;
+  }
+  auto combined = KeyString::from_view(id.as_view());
   combined.append(":");
   combined.append(name_str);
   return parse(combined.as_view());
@@ -131,10 +150,10 @@ Optional<LangKey> LangKey::parse(std::string_view str) {
 }
 
 Optional<LangKey> LangKey::resolve(std::string_view ns_str, std::string_view val_str) {
-  if (val_str.empty() || ns_str.empty()) {
+  if (!validate_mod_id(ns_str)) {
     return nullopt;
   }
-  if (ns_str.size() > NamespacedKey::MAX_NAMESPACE_LENGTH) {
+  if (val_str.empty()) {
     return nullopt;
   }
   auto combined = fmt::format("{}.{}", ns_str, val_str);
@@ -153,6 +172,42 @@ LangKey LangKey::of(std::string_view namespace_str, std::string_view value_str) 
 
   const u64 hash = fnv1_hash(full);
   return {create_t(), std::move(full), hash, static_cast<u8>(namespace_str.size())};
+}
+
+Optional<LangKey> LangKey::resolve(const ModId& id, std::string_view val_str) {
+  if (val_str.empty()) {
+    return nullopt;
+  }
+  auto combined = fmt::format("{}.{}", id.as_view(), val_str);
+  return parse(combined);
+}
+
+ModId LangKeyView::mod_id() const noexcept {
+  return ModId::of(key_namespace());
+}
+
+ModId LangKey::mod_id() const noexcept {
+  return ModId::of(key_namespace());
+}
+
+Optional<ModId> ModId::parse(std::string_view str) {
+  if (!validate_mod_id(str)) {
+    return nullopt;
+  }
+  return {in_place, create_t(), KeyString::from_view(str), fnv1_hash(str)};
+}
+
+ModId ModId::of(std::string_view str) {
+  kawa_assert(validate_mod_id(str));
+  return {create_t(), KeyString::from_view(str), fnv1_hash(str)};
+}
+
+ModId ModId::from_namespaced(const NamespacedKey& key) {
+  return {create_t(), KeyString::from_view(key.key_namespace()), fnv1_hash(key.key_namespace())};
+}
+
+ModId ModId::from_lang_key(LangKeyView view) {
+  return {create_t(), KeyString::from_view(view.key_namespace()), fnv1_hash(view.key_namespace())};
 }
 
 } // namespace kawa

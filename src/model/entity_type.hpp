@@ -1,7 +1,7 @@
 #pragma once
 
 #include "model/registry_table.hpp"
-#include "script/lua_types.hpp"
+#include "script/context.hpp"
 #include "util/identifier.hpp"
 
 namespace kawa {

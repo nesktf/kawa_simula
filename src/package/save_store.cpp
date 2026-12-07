@@ -1,6 +1,5 @@
 #include "package/save_store.hpp"
 
-#include "package/mod_loader.hpp"
 #include "util/logger.hpp"
 
 #include <cstring>
@@ -195,8 +194,7 @@ SaveExpect<SaveValue> decode_value(std::istream& str, u32 depth) {
 
 } // namespace
 
-SaveExpect<void> SaveStore::serialize(std::ostream& str, const ModIdStr& mod_id,
-                                      const SaveMap& map) {
+SaveExpect<void> SaveStore::serialize(std::ostream& str, const ModId& mod_id, const SaveMap& map) {
   try {
     str.write(KAWASAV_MAGIC.data(), KAWASAV_MAGIC.size());
     write_pod(str, FORMAT_VERSION);
@@ -242,9 +240,9 @@ auto SaveStore::deserialize(std::istream& str) -> SaveExpect<LoadResult> {
     str.read(id_buff.data(), mod_id_len);
     if (str.gcount() != static_cast<std::streamsize>(mod_id_len)) {
       return {unexpect, SaveError::InvalidFormat};
-    }
-    std::string_view id_view{id_buff.data(), mod_id_len};
-    if (!ModPackageList::validate_mod_id(id_view)) {
+    };
+    const auto mod_id = ModId::parse(std::string_view(id_buff.data(), mod_id_len));
+    if (!mod_id) {
       return {unexpect, SaveError::InvalidModId};
     }
 
@@ -262,10 +260,7 @@ auto SaveStore::deserialize(std::istream& str) -> SaveExpect<LoadResult> {
       parsed.insert_or_assign(std::move(key), std::move(*val));
     }
 
-    SaveExpect<LoadResult> res{in_place, ModIdStr::from_view(id_view), std::move(parsed)};
-    kawa_assert(res->mod_id.size() == mod_id_len);
-    kawa_assert(res->mod_id.size() <= NamespacedKey::MAX_NAMESPACE_LENGTH);
-    return res;
+    return {in_place, *mod_id, std::move(parsed)};
   } catch (...) {
     return {unexpect, SaveError::IoError};
   }
@@ -324,26 +319,26 @@ void SaveStore::sync_saves(const stdfs::path& saves_dir) {
 }
 
 void SaveStore::save(std::string_view mod_id, std::string_view key, const SaveValue& value) {
-  const auto mod = ModIdStr::from_view(mod_id);
-  if (mod.size() != mod_id.size()) {
+  const auto mod = ModId::parse(mod_id);
+  if (!mod) {
     kawa_error("Invalid mod name '{}' in SaveStore", mod_id);
     return;
   }
   std::string key_str{key};
 
   std::lock_guard l{_store_mtx};
-  _store[mod].insert_or_assign(key_str, value);
+  _store[*mod].insert_or_assign(key_str, value);
 }
 
 bool SaveStore::erase(std::string_view mod_id, std::string_view key) {
-  const auto mod = ModIdStr::from_view(mod_id);
-  if (mod.size() != mod_id.size()) {
+  const auto mod = ModId::parse(mod_id);
+  if (!mod) {
     kawa_error("Invalid mod name '{}' in SaveStore", mod_id);
     return false;
   }
 
   std::lock_guard l{_store_mtx};
-  auto& map = _store[mod];
+  auto& map = _store[*mod];
   std::string key_str{key};
   auto it = map.find(key_str);
   if (it == map.end()) {
@@ -354,15 +349,15 @@ bool SaveStore::erase(std::string_view mod_id, std::string_view key) {
 }
 
 Optional<SaveValue> SaveStore::load(std::string_view mod_id, std::string_view key) {
-  const auto mod = ModIdStr::from_view(mod_id);
-  if (mod.size() != mod_id.size()) {
+  const auto mod = ModId::parse(mod_id);
+  if (!mod) {
     kawa_error("Invalid mod name '{}' in SaveStore", mod_id);
     return nullopt;
   }
 
   std::lock_guard l{_store_mtx};
 
-  auto map_it = _store.find(mod);
+  auto map_it = _store.find(*mod);
   if (map_it == _store.end()) {
     return nullopt;
   }

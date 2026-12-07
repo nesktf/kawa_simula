@@ -41,7 +41,7 @@ public:
 public:
   GamePaths _paths;
   Display _display;
-  Optional<ScriptContext> _script;
+  ScriptContext _script;
   ModPackageList _packages;
   SaveStore _saves;
   Optional<Stage> _stage;

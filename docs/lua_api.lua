@@ -4,21 +4,34 @@
 ---@class kawa
 kawa = {}
 
----@param msg string
-function kawa.log_debug(msg) end
-
----@param msg string
-function kawa.log_info(msg) end
-
----@param msg string
-function kawa.log_warn(msg) end
-
----@param msg string
-function kawa.log_error(msg) end
-
 ---current mod's ID (from modconfig.lua)
 ---@return string
 function kawa.mod_id() end
+
+---optional `...` arguments are applied using string.format
+---@param msg string
+---@param ... any
+function kawa.log_verbose(msg, ...) end
+
+---optional `...` arguments are applied using string.format
+---@param msg string
+---@param ... any
+function kawa.log_info(msg, ...) end
+
+---optional `...` arguments are applied using string.format
+---@param msg string
+---@param ... any
+function kawa.log_debug(msg, ...) end
+
+---optional `...` arguments are applied using string.format
+---@param msg string
+---@param ... any
+function kawa.log_warn(msg, ...) end
+
+---optional `...` arguments are applied using string.format
+---@param msg string
+---@param ... any
+function kawa.log_error(msg, ...) end
 
 ---save a serializable value (number, string, boolean, or plain table)
 ---under `key`, sandboxed to the current mod's save storage
@@ -164,13 +177,13 @@ function MoveParams:set_acc(x, y) end
 
 ---@param ret number | Vec2 scalar damping or cmplx multiplier for spiraling
 ---@return MoveParams
-function MoveParams:set_retention(ret) end
+function MoveParams:set_ret(ret) end
 
 ---@param target Vec2
 ---@param attr number | Vec2
 ---@param exp? number default 1.0
 ---@return MoveParams
-function MoveParams:set_attraction(target, attr, exp) end
+function MoveParams:set_attr(target, attr, exp) end
 
 ---@class MoveParamsOpts
 ---@field vel? Vec2
@@ -1514,6 +1527,7 @@ function Stage:spawn_item(id, pos, ...) end
 ---spawn multiple registered items scattered around `pos`
 ---@param pos Vec2
 ---@param counts table<string, integer>
+---@return Item[]
 function Stage:spawn_items(pos, counts) end
 
 ---trigger PoC magnet on all active items with `auto_collect == true`
@@ -1727,6 +1741,7 @@ function Stage:spawn_particle(args) end
 
 ---@param count integer
 ---@param spawner fun(n: integer): ParticleArgs
+---@return VisualSprite[]
 function Stage:spawn_particle_n(count, spawner) end
 
 ---@param args SpriteSpawnArgs

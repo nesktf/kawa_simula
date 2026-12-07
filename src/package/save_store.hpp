@@ -54,16 +54,15 @@ using SaveExpect = Expected<T, SaveError>;
 class SaveStore {
 public:
   static constexpr u32 MAX_DEPTH = 32;
-  using ModIdStr = InlineString<NamespacedKey::MAX_NAMESPACE_LENGTH + 1>;
-  using StoreMap = std::unordered_map<ModIdStr, SaveMap, ModIdStr::Hash, ModIdStr::Equals>;
+  using StoreMap = std::unordered_map<ModId, SaveMap, ModId::Hash>;
 
   struct LoadResult {
-    ModIdStr mod_id;
+    ModId mod_id;
     SaveMap map;
   };
 
 public:
-  static SaveExpect<void> serialize(std::ostream& str, const ModIdStr& mod_id, const SaveMap& map);
+  static SaveExpect<void> serialize(std::ostream& str, const ModId& mod_id, const SaveMap& map);
   static SaveExpect<LoadResult> deserialize(std::istream& str);
 
 public:

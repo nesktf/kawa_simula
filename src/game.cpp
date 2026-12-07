@@ -60,15 +60,12 @@ void GameContext::init() {
 
   // AssetManager::initialize();
   EntityRegistry::initialize();
-  _script = ScriptContext::create();
-  kawa_info("Script context initialized");
+  kawa_info("Entity registry initialized");
 
   kawa_info("Ohayou1!1!!!");
 }
 
-namespace {
-
-void load_mods(ModPackageList& packages, const GamePaths& paths) {
+void GameContext::run() {
   enum LoadState {
     INITIAL_LOADING,
     LOADING_ASSETS,
@@ -76,7 +73,7 @@ void load_mods(ModPackageList& packages, const GamePaths& paths) {
   } _state = INITIAL_LOADING;
 
   std::atomic<bool> list_ready{false};
-  ModPackageList::scan_and_load(paths.mods_dir, packages, list_ready);
+  ModPackageList::scan_and_load(_paths.mods_dir, _packages, list_ready);
 
   while (!list_ready.load()) {
     // TODO: render keiki_cuisine here
@@ -84,19 +81,19 @@ void load_mods(ModPackageList& packages, const GamePaths& paths) {
   ModPackageList::finalize_thread();
 
   kawa_info("Mod list:");
-  for (const auto& package : packages.mods) {
-    kawa_info("- id: {}", package.id);
+  for (const auto& package : _packages.mods) {
+    kawa_info("- id: {}", package.id.as_view());
     kawa_info("- author: {}", package.author);
     kawa_info("- entrypoint: {}", package.entrypoint);
-    kawa_info("- name: {}", packages.lang_store.translate(package.name_key));
+    kawa_info("- name: {}", _packages.lang_store.translate(package.name_key));
     if (package.desc_key) {
-      kawa_info("- desc: {}", packages.lang_store.translate(*package.desc_key));
+      kawa_info("- desc: {}", _packages.lang_store.translate(*package.desc_key));
     }
     kawa_info("");
   }
 
   kawa_info("assets:");
-  for (const auto& [mod_id, asset] : packages.assets) {
+  for (const auto& [mod_id, asset] : _packages.assets) {
     kawa_info("- sprites:");
     for (const auto& sprite : asset.sprites) {
       kawa_info("  - id: {}", sprite.id.as_view());
@@ -118,13 +115,8 @@ void load_mods(ModPackageList& packages, const GamePaths& paths) {
   // TODO: load assets here...
 
   _state = MOD_SETUP;
+  _script.init(_packages.lang_store, _saves, {_packages.mods.data(), _packages.mods.size()});
   // TODO: run mod scripts here...
-}
-
-} // namespace
-
-void GameContext::run() {
-  load_mods(_packages, _paths);
 }
 
 void GameContext::on_fb_resize(i32 width, i32 height) {

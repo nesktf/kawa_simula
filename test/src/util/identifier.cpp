@@ -74,3 +74,13 @@ TEST_CASE("LangKey parsing, construction, and LangKeyView loading", "[util/ident
     CHECK_FALSE(LangKey::resolve("kawa_testmod", "").has_value());
   }
 }
+
+TEST_CASE("Mod id validation", "[util/identifier]") {
+  CHECK(ModId::parse("kawa_testmod").has_value());
+  CHECK(ModId::parse("mod-01").has_value());
+
+  CHECK_FALSE(ModId::parse("").has_value());
+  CHECK_FALSE(ModId::parse("UpperCase").has_value());
+  CHECK_FALSE(ModId::parse("bad.id").has_value());
+  CHECK_FALSE(ModId::parse("too_long_mod_identifier_exceeding_max_len").has_value());
+}

@@ -6,16 +6,6 @@
 
 using namespace kawa;
 
-TEST_CASE("Mod id validation", "[package/mod_loader]") {
-  CHECK(ModPackageList::validate_mod_id("kawa_testmod"));
-  CHECK(ModPackageList::validate_mod_id("mod-01"));
-
-  CHECK_FALSE(ModPackageList::validate_mod_id(""));
-  CHECK_FALSE(ModPackageList::validate_mod_id("UpperCase"));
-  CHECK_FALSE(ModPackageList::validate_mod_id("bad.id"));
-  CHECK_FALSE(ModPackageList::validate_mod_id("too_long_mod_identifier_exceeding_max_len"));
-}
-
 TEST_CASE("Scan and load testmod.kawa", "[package/mod_loader]") {
   ModPackageList packages;
   std::atomic<bool> ready{false};
@@ -27,7 +17,7 @@ TEST_CASE("Scan and load testmod.kawa", "[package/mod_loader]") {
   REQUIRE(packages.mods.size() == 1);
 
   const auto& mod = packages.mods[0];
-  CHECK(mod.id == "kawa_testmod");
+  CHECK(mod.id == ModId::of("kawa_testmod"));
   CHECK(mod.author == "Kawa Simula");
   CHECK(mod.entrypoint == "main.lua");
   CHECK(mod.name_key.as_str_view() == "kawa_testmod.meta.mod_name");

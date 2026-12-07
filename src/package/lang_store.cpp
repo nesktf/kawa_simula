@@ -6,12 +6,11 @@ namespace kawa {
 
 LangStore::LangStore() : _entries(), locale{DEFAULT_LOCALE} {}
 
-size_t LangStore::load_stream(std::istream& stream, std::string_view mod_id) {
-  return LangParser::parse_file(_entries, stream, mod_id);
+size_t LangStore::load_stream(std::istream& stream, const ModId& mod_id) {
+  return LangParser::parse_file(_entries, stream, mod_id.as_view());
 }
 
-size_t LangStore::load_from_zip(ZZIP_DIR* dir, std::string_view mod_id,
-                                std::string_view lang_dir) {
+size_t LangStore::load_from_zip(ZZIP_DIR* dir, const ModId& mod_id, std::string_view lang_dir) {
   kawa_assert(dir);
   kawa_assert(!lang_dir.empty());
 
@@ -28,7 +27,7 @@ size_t LangStore::load_from_zip(ZZIP_DIR* dir, std::string_view mod_id,
 
     auto file = open_zip_file(dir, path.c_str());
     if (!file) {
-      kawa_error("Lang file '{}' not found for mod '{}'", path, mod_id);
+      kawa_error("Lang file '{}' not found for mod '{}'", path, mod_id.as_view());
       return;
     }
     ZZipInStream stream(file->get());
