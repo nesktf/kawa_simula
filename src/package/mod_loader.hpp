@@ -17,7 +17,7 @@ struct ModManifest {
   LangKey name_key;
   Optional<LangKey> desc_key;
   std::string version;
-  std::string entrypoint;
+  stdfs::path entrypoint;
 };
 
 struct ModPackageList {

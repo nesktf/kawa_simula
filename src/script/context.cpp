@@ -497,7 +497,8 @@ LuaContext& LuaContext::ref_from_lua(sol::state_view lua) {
   return *static_cast<LuaContext*>(self);
 }
 
-void ScriptContext::init(LangStore& lang, SaveStore& saves, Span<const ModManifest> mods) {
+u32 ScriptContext::init(LangStore& lang, SaveStore& saves, Span<const ModManifest> mods,
+                        Vec<ModId>& errored) {
   kawa_assert(!_ctx);
   _ctx.reset(new LuaContext(lang, saves));
 
@@ -516,9 +517,36 @@ void ScriptContext::init(LangStore& lang, SaveStore& saves, Span<const ModManife
 
   // set mod specific environments
   auto globals = _ctx->lua().globals();
+  u32 count = 0;
   for (const auto& mod : mods) {
-    _ctx->_envs.insert_or_assign(mod.id, make_env(*_ctx, globals, mod.id, mod.archive.get()));
+    auto file = open_zip_file(mod.archive.get(), mod.entrypoint.c_str());
+    kawa_assert(file); // the package loader should have checked that the entrypoint exists
+
+    auto [it, _] =
+      _ctx->_envs.insert_or_assign(mod.id, make_env(*_ctx, globals, mod.id, mod.archive.get()));
+    LuaZipReader reader(file->get());
+    const auto cname = fmt::format("@:{}", mod.entrypoint.c_str());
+    auto entrypoint = reader.read_file(_ctx->lua(), cname);
+    if (!entrypoint) {
+      kawa_error("Failed to read entrypoint file for mod '{}': {}", mod.id.as_view(),
+                 entrypoint.error());
+      _ctx->_envs.erase(it);
+      errored.push_back(mod.id);
+      continue;
+    }
+
+    sol::set_environment(it->second, *entrypoint);
+    auto res = (*entrypoint)();
+    if (!res.valid()) {
+      sol::error err = res;
+      kawa_error("Failed to run entrypoint for mod '{}': {}", mod.id.as_view(), err.what());
+      _ctx->_envs.erase(it);
+      errored.push_back(mod.id);
+      continue;
+    }
+    ++count;
   }
+  return count;
 }
 
 void ScriptContext::reset() {

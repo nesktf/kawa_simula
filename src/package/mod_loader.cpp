@@ -316,8 +316,13 @@ void load_archive(ModPackageList& packages, const stdfs::path& kawa_path, sol::s
   const auto name_raw = cfg.get_or<std::string>("name", "");
   const auto desc_raw = cfg.get_or<std::string>("desc", "");
 
+  bool has_entrypoint = true;
+  if (ZZIP_STAT zs; zzip_dir_stat(archive->get(), entrypoint.c_str(), &zs, 0) == -1) {
+    has_entrypoint = false;
+  }
+
   const auto mod_id = ModId::parse(id);
-  if (!mod_id || author.empty() || name_raw.empty()) {
+  if (!has_entrypoint || !mod_id || author.empty() || name_raw.empty()) {
     kawa_error("Invalid modconfig.lua manifest in package '{}'", kawa_path.c_str());
     return;
   }

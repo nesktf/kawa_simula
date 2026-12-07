@@ -60,12 +60,9 @@ void GameContext::init() {
 
   // AssetManager::initialize();
   EntityRegistry::initialize();
+
   kawa_info("Entity registry initialized");
 
-  kawa_info("Ohayou1!1!!!");
-}
-
-void GameContext::run() {
   enum LoadState {
     INITIAL_LOADING,
     LOADING_ASSETS,
@@ -84,7 +81,7 @@ void GameContext::run() {
   for (const auto& package : _packages.mods) {
     kawa_info("- id: {}", package.id.as_view());
     kawa_info("- author: {}", package.author);
-    kawa_info("- entrypoint: {}", package.entrypoint);
+    kawa_info("- entrypoint: {}", package.entrypoint.c_str());
     kawa_info("- name: {}", _packages.lang_store.translate(package.name_key));
     if (package.desc_key) {
       kawa_info("- desc: {}", _packages.lang_store.translate(*package.desc_key));
@@ -115,9 +112,15 @@ void GameContext::run() {
   // TODO: load assets here...
 
   _state = MOD_SETUP;
-  _script.init(_packages.lang_store, _saves, {_packages.mods.data(), _packages.mods.size()});
-  // TODO: run mod scripts here...
+  Vec<ModId> errored;
+  const u32 mod_count = _script.init(_packages.lang_store, _saves,
+                                     {_packages.mods.data(), _packages.mods.size()}, errored);
+  kawa_info("Loaded {} mods", mod_count);
+
+  kawa_info("Ohayou1!1!!!");
 }
+
+void GameContext::run() {}
 
 void GameContext::on_fb_resize(i32 width, i32 height) {
   KAWA_UNUSED(width);

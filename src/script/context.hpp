@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core.hpp"
+#include "util/identifier.hpp"
 
 #include <sol/forward.hpp>
 
@@ -67,7 +67,7 @@ public:
   ScriptContext() noexcept : _ctx() {}
 
 public:
-  void init(LangStore& lang, SaveStore& saves, Span<const ModManifest> mods);
+  u32 init(LangStore& lang, SaveStore& saves, Span<const ModManifest> mods, Vec<ModId>& errored);
   void reset();
 
 private:
