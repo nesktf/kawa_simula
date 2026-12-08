@@ -29,7 +29,6 @@ public:
   KAWA_NO_COPY(GameContext);
 
 public:
-  void init();
   void run();
 
 public:

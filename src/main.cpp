@@ -24,7 +24,6 @@ int main(int argc, char* argv[]) {
   try {
     kawa::Logger::set_level(kawa::LogLevel::Verbose);
     kawa::GameContext game(kawa::GamePaths(mods_dir, saves_dir, std::move(asset_dir)));
-    game.init();
     game.run();
   } catch (const sol::error& ex) {
     kawa_error("Unhandled Lua exception: {}", ex.what());

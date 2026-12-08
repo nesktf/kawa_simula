@@ -1,8 +1,10 @@
 #include "game.hpp"
 
 #include "assets/asset_manager.hpp"
+#include "core.hpp"
 #include "model/registry.hpp"
 #include "package/mod_loader.hpp"
+#include "render/renderer2d.hpp"
 #include "util/logger.hpp"
 
 #include <glad/glad.h>
@@ -31,6 +33,7 @@ GameContext::GameContext(GamePaths&& paths) :
 GameContext::~GameContext() {
   _stage.reset();
   EntityRegistry::destroy();
+  Renderer2D::destroy();
   AssetManager::destroy();
   _render_device.reset();
   _display.destroy();
@@ -43,7 +46,7 @@ GameContext& GameContext::instance() {
   return *s_the_game;
 }
 
-void GameContext::init() {
+void GameContext::run() {
   static constexpr DisplayMode display_mode{
     .width = s_default_win_width,
     .height = s_default_win_height,
@@ -67,6 +70,9 @@ void GameContext::init() {
 
   AssetManager::initialize(_paths.asset_dir, *_render_device);
   kawa_debug("Asset manager initialized");
+
+  Renderer2D::initialize(*_render_device);
+  kawa_debug("Renderer2D initialized");
 
   std::atomic<bool> list_ready{false};
   ModPackageList::scan_and_load(_paths.mods_dir, _packages, list_ready);
@@ -113,15 +119,49 @@ void GameContext::init() {
   // TODO: clean up assets from errored mods
 
   kawa_info("Ohayou1!1!!!");
-}
 
-void GameContext::run() {
-  glEnable(GL_BLEND);
-  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  SpriteId sprite = SPRITE_ID_DEFAULT;
+#if 0
+  chima::Spritesheet sheet("temp/ui.chima");
+  AssetManager::load_sprites_from_sheet(sheet);
+  sprite = AssetManager::find_sprite(NamespacedKey::of("kawa", "nitorin"));
+#endif
+
+  StageViewport vp{};
+  Renderer2D::toggle_playfield(false);
+  const auto kdos_text =
+    fmt::format(R"(
+  Kappa BIOS v1.0B, A Starry Hakkero Ally
+  Copyright (C) XXXX, Kawashiro Inc.
+
+KMD486 SX-40 at 40MHz
+Memory Test: 32768K OK
+
+Yamawaro Plug and Play BIOS Extension v0.1A
+Copyright (C) XXXX, Yamashiro Inc.
+  Detecting Master ROM          ... KDOS 1.0
+  Detecting System Mount Point  ... {}
+  Detecting Storage Mount Point ... {}
+  Detecting Module Mount Point  ... {}
+)",
+                _paths.asset_dir.c_str(), _paths.saves_dir.c_str(), _paths.mods_dir.c_str());
+
   while (!_display.should_close()) {
     _display.poll_events();
 
-    _render_device->clear(rhi::CLEAR_COLOR, rhi::Vec4f32{.2f, .2f, .2f, 1.f});
+    const auto [w, h] = _display.fb_size();
+    TextDrawOpts text_opts{};
+    text_opts.size = 22;
+
+    SpriteDrawOpts sprite_opts{};
+    sprite_opts.pos.y = 92;
+    sprite_opts.pos.x = w - 192;
+    Renderer2D::begin_frame(w, h, vp);
+    Renderer2D::draw_text(DrawLayer::Ui, FONT_ID_DEFAULT, kdos_text, text_opts);
+    Renderer2D::draw_sprite(DrawLayer::Ui, sprite, sprite_opts);
+    text_opts.pos.y = h - 24;
+    Renderer2D::draw_text(DrawLayer::Ui, FONT_ID_DEFAULT, "PRESS F4 TO ENTER SETUP", text_opts);
+    Renderer2D::end_frame();
 
     _display.swap_buffers();
   }
