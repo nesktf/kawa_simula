@@ -12,11 +12,13 @@ KAWA_NON_NULL_ENUM_HANDLE(Pipeline, PIPELINE_NONE, u32,
                           0); // 0 to match opengl, this handle is just GLuint
 KAWA_NON_NULL_ENUM_HANDLE(Shader, SHADER_NONE, u32,
                           0); // 0 to match opengl, this handle is just GLuint
+KAWA_NON_NULL_ENUM_HANDLE(RenderTarget, RENDER_TARGET_NONE, u32,
+                          0); // 0 to match opengl, this handle is just GLuint
 
 using Mat4f32 = ran::Mat4f32;
 using Vec4f32 = ran::Vec4f32;
 using Vec3f32 = ran::Vec3f32;
-using Vec2f32 = ran::Vec3f32;
+using Vec2f32 = ran::Vec2f32;
 
 enum class BufferUsage : u8 {
   Vertex,
@@ -28,8 +30,28 @@ enum class BufferUsage : u8 {
 enum class TextureFormat : u8 {
   RGBA8,
   RGB8,
+  RG8,
   R8,
   Depth24Stencil8,
+};
+
+enum class VertexFormat : u8 {
+  Float,
+  Float2,
+  Float3,
+  Float4,
+  UByte4Norm,
+};
+
+struct VertexAttribute {
+  u32 location = 0;
+  VertexFormat format = VertexFormat::Float2;
+  u32 offset = 0;
+};
+
+struct VertexLayout {
+  u32 stride = 0;
+  InlineVec<VertexAttribute, 8> attributes{};
 };
 
 enum class TextureFilter : u8 {
@@ -126,6 +148,7 @@ struct DepthStencilDesc {
 struct PipelineDesc {
   Shader shader;
   PrimitiveTopology topology = PrimitiveTopology::Triangles;
+  VertexLayout vertex_layout{};
   RasterizerDesc rasterizer{};
   BlendDesc blend{};
   DepthStencilDesc depth_stencil{};
@@ -140,11 +163,25 @@ struct SamplerDesc {
 };
 
 struct TextureDesc {
-  i32 width = 0;
-  i32 height = 0;
+  u32 width = 0;
+  u32 height = 0;
   TextureFormat format = TextureFormat::RGBA8;
   bool mipmaps = false;
   SamplerDesc sampler{};
+};
+
+struct RenderTargetDesc {
+  u32 width = 0;
+  u32 height = 0;
+  TextureFormat color_format = TextureFormat::RGBA8;
+  bool has_depth = false;
+  SamplerDesc sampler{
+    .min_filter = TextureFilter::Linear,
+    .mag_filter = TextureFilter::Linear,
+    .wrap_u = TextureWrap::ClampToEdge,
+    .wrap_v = TextureWrap::ClampToEdge,
+    .mipmaps = false,
+  };
 };
 
 enum ClearFlags {
@@ -185,6 +222,12 @@ public:
   virtual void destroy_texture(Texture tex) = 0;
 
 public:
+  virtual NullRenderTarget create_render_target(const RenderTargetDesc& desc) = 0;
+  virtual void destroy_render_target(RenderTarget rt) = 0;
+  virtual void bind_render_target(NullRenderTarget rt) = 0;
+  virtual NullTexture render_target_color_texture(RenderTarget rt) = 0;
+
+public:
   virtual NullShader create_shader(std::string_view vert_src, std::string_view frag_src) = 0;
   virtual void destroy_shader(Shader shader) = 0;
 
@@ -196,6 +239,7 @@ public:
   virtual void bind_pipeline(Pipeline pip) = 0;
   virtual void bind_vertex(Buffer buff, size_t offset) = 0;
   virtual void bind_index(Buffer buff, size_t offset) = 0;
+  virtual void bind_uniform_buffer(u32 slot, Buffer buff, size_t offset, size_t size) = 0;
   virtual void bind_texture(u32 slot, Texture tex) = 0;
 
 public:

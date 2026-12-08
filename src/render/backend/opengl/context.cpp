@@ -131,10 +131,50 @@ GLTexFormat map_texture_format(TextureFormat format) {
       return {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE};
     case TextureFormat::RGB8:
       return {GL_RGB8, GL_RGB, GL_UNSIGNED_BYTE};
+    case TextureFormat::RG8:
+      return {GL_RG8, GL_RG, GL_UNSIGNED_BYTE};
     case TextureFormat::R8:
       return {GL_R8, GL_RED, GL_UNSIGNED_BYTE};
     case TextureFormat::Depth24Stencil8:
       return {GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8};
+  }
+  KAWA_UNREACHABLE();
+}
+
+GLint unpack_alignment_for(TextureFormat format) {
+  switch (format) {
+    case TextureFormat::RGB8:
+      [[fallthrough]];
+    case TextureFormat::RG8:
+      [[fallthrough]];
+    case TextureFormat::R8:
+      return 1;
+    case TextureFormat::RGBA8:
+      [[fallthrough]];
+    case TextureFormat::Depth24Stencil8:
+      return 4;
+  }
+  KAWA_UNREACHABLE();
+}
+
+struct GLVertexFormat {
+  GLint size;
+  GLenum type;
+  GLboolean normalized;
+};
+
+GLVertexFormat map_vertex_format(VertexFormat format) {
+  switch (format) {
+    case VertexFormat::Float:
+      return {1, GL_FLOAT, GL_FALSE};
+    case VertexFormat::Float2:
+      return {2, GL_FLOAT, GL_FALSE};
+    case VertexFormat::Float3:
+      return {3, GL_FLOAT, GL_FALSE};
+    case VertexFormat::Float4:
+      return {4, GL_FLOAT, GL_FALSE};
+    case VertexFormat::UByte4Norm:
+      return {4, GL_UNSIGNED_BYTE, GL_TRUE};
   }
   KAWA_UNREACHABLE();
 }
@@ -195,12 +235,36 @@ void GLContext::shutdown() {
   if (!_initialized) {
     return;
   }
+  for (auto& [fbo, entry] : _render_targets) {
+    if (entry.depth_rbo != 0) {
+      glDeleteRenderbuffers(1, &entry.depth_rbo);
+    }
+    GLuint id = fbo;
+    glDeleteFramebuffers(1, &id);
+  }
+  _render_targets.clear();
+
+  for (auto& [tex_id, _] : _textures) {
+    GLuint id = tex_id;
+    glDeleteTextures(1, &id);
+  }
+  _textures.clear();
+
+  for (auto& entry : _pipelines) {
+    if (entry.vao != 0) {
+      glDeleteVertexArrays(1, &entry.vao);
+      entry.vao = 0;
+    }
+  }
+  _pipelines.clear();
+
+  _current_vao = 0;
+  _current_vertex_stride = 0;
   _initialized = false;
 }
 
 void GLContext::begin_frame() {
   kawa_assert(_initialized);
-  glBindVertexArray(_vao);
 }
 
 void GLContext::end_frame() {
@@ -242,7 +306,9 @@ NullBuffer GLContext::create_buffer(BufferUsage usage, size_t size) {
   if (id == 0) {
     return nullopt;
   }
-  const GLbitfield flags = (usage == BufferUsage::DynamicStream) ? GL_DYNAMIC_STORAGE_BIT : 0;
+  const GLbitfield flags = (usage == BufferUsage::DynamicStream || usage == BufferUsage::Uniform)
+                           ? GL_DYNAMIC_STORAGE_BIT
+                           : 0;
   glCheckError(glNamedBufferStorage(id, size, nullptr, flags));
   return static_cast<Buffer>(id);
 }
@@ -255,7 +321,9 @@ NullBuffer GLContext::create_buffer(BufferUsage usage, Span<const u8> data) {
   if (id == 0) {
     return nullopt;
   }
-  const GLbitfield flags = (usage == BufferUsage::DynamicStream) ? GL_DYNAMIC_STORAGE_BIT : 0;
+  const GLbitfield flags = (usage == BufferUsage::DynamicStream || usage == BufferUsage::Uniform)
+                           ? GL_DYNAMIC_STORAGE_BIT
+                           : 0;
   glCheckError(glNamedBufferStorage(id, data.size_bytes(), data.data(), flags));
   return static_cast<Buffer>(id);
 }
@@ -305,8 +373,15 @@ NullTexture GLContext::create_texture(const TextureDesc& desc, const void* data)
   glCheckError(glTextureParameteri(id, GL_TEXTURE_MAX_LEVEL, levels - 1));
 
   if (data) {
+    const GLint align = unpack_alignment_for(desc.format);
+    if (align != 4) {
+      glPixelStorei(GL_UNPACK_ALIGNMENT, align);
+    }
     glCheckError(
       glTextureSubImage2D(id, 0, 0, 0, desc.width, desc.height, gl_format, gl_type, data));
+    if (align != 4) {
+      glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    }
     if (desc.mipmaps) {
       glCheckError(glGenerateTextureMipmap(id));
     }
@@ -332,7 +407,14 @@ void GLContext::update_texture(Texture tex, u32 x, u32 y, u32 width, u32 height,
   }
 
   const auto [internal_format, gl_format, gl_type] = map_texture_format(it->second.format);
+  const GLint align = unpack_alignment_for(it->second.format);
+  if (align != 4) {
+    glPixelStorei(GL_UNPACK_ALIGNMENT, align);
+  }
   glCheckError(glTextureSubImage2D(id, 0, x, y, width, height, gl_format, gl_type, data));
+  if (align != 4) {
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+  }
   if (it->second.mipmaps) {
     glCheckError(glGenerateTextureMipmap(id));
   }
@@ -346,6 +428,90 @@ void GLContext::destroy_texture(Texture tex) {
   auto id = static_cast<GLuint>(tex);
   glDeleteTextures(1, &id);
   _textures.erase(id);
+}
+
+NullRenderTarget GLContext::create_render_target(const RenderTargetDesc& desc) {
+  kawa_assert(_initialized);
+  if (desc.width == 0 || desc.height == 0) {
+    return nullopt;
+  }
+
+  const TextureDesc color_desc{
+    .width = desc.width,
+    .height = desc.height,
+    .format = desc.color_format,
+    .mipmaps = false,
+    .sampler = desc.sampler,
+  };
+  auto color_tex = create_texture(color_desc, nullptr);
+  if (!color_tex) {
+    return nullopt;
+  }
+
+  GLuint fbo = 0;
+  glCheckError(glCreateFramebuffers(1, &fbo));
+  if (fbo == 0) {
+    destroy_texture(*color_tex);
+    return nullopt;
+  }
+
+  glCheckError(
+    glNamedFramebufferTexture(fbo, GL_COLOR_ATTACHMENT0, static_cast<GLuint>(*color_tex), 0));
+
+  GLuint depth_rbo = 0;
+  if (desc.has_depth) {
+    glCheckError(glCreateRenderbuffers(1, &depth_rbo));
+    glCheckError(
+      glNamedRenderbufferStorage(depth_rbo, GL_DEPTH24_STENCIL8, desc.width, desc.height));
+    glCheckError(glNamedFramebufferRenderbuffer(fbo, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                                                depth_rbo));
+  }
+
+  const GLenum status = glCheckNamedFramebufferStatus(fbo, GL_FRAMEBUFFER);
+  if (status != GL_FRAMEBUFFER_COMPLETE) {
+    kawa_error("Incomplete framebuffer: 0x{:X}", status);
+    if (depth_rbo != 0) {
+      glDeleteRenderbuffers(1, &depth_rbo);
+    }
+    glDeleteFramebuffers(1, &fbo);
+    destroy_texture(*color_tex);
+    return nullopt;
+  }
+
+  _render_targets.emplace(fbo, RenderTargetEntry{*color_tex, depth_rbo, desc.width, desc.height});
+  return static_cast<RenderTarget>(fbo);
+}
+
+void GLContext::destroy_render_target(RenderTarget rt) {
+  kawa_assert(_initialized);
+  if (rt == RENDER_TARGET_NONE) {
+    return;
+  }
+  const auto fbo = static_cast<GLuint>(rt);
+  auto it = _render_targets.find(fbo);
+  if (it != _render_targets.end()) {
+    if (it->second.depth_rbo != 0) {
+      glDeleteRenderbuffers(1, &it->second.depth_rbo);
+    }
+    destroy_texture(it->second.color_texture);
+    _render_targets.erase(it);
+  }
+  glDeleteFramebuffers(1, &fbo);
+}
+
+void GLContext::bind_render_target(NullRenderTarget rt) {
+  kawa_assert(_initialized);
+  const GLuint fbo = rt ? static_cast<GLuint>(*rt) : 0;
+  glCheckError(glBindFramebuffer(GL_FRAMEBUFFER, fbo));
+}
+
+NullTexture GLContext::render_target_color_texture(RenderTarget rt) {
+  kawa_assert(_initialized);
+  auto it = _render_targets.find(static_cast<GLuint>(rt));
+  if (it == _render_targets.end()) {
+    return nullopt;
+  }
+  return it->second.color_texture;
 }
 
 namespace {
@@ -442,7 +608,22 @@ void GLContext::destroy_shader(Shader shader) {
 
 NullPipeline GLContext::create_pipeline(const PipelineDesc& desc) {
   kawa_assert(_initialized);
-  _pipelines.emplace_back(desc, desc.shader);
+  GLuint vao = 0;
+  glCheckError(glCreateVertexArrays(1, &vao));
+  if (vao == 0) {
+    return nullopt;
+  }
+
+  for (const auto& attr : desc.vertex_layout.attributes) {
+    const auto fmt = map_vertex_format(attr.format);
+    glCheckError(glEnableVertexArrayAttrib(vao, attr.location));
+    glCheckError(glVertexArrayAttribFormat(vao, attr.location, fmt.size, fmt.type, fmt.normalized,
+                                           attr.offset));
+    glCheckError(glVertexArrayAttribBinding(vao, attr.location, 0));
+  }
+
+  _pipelines.emplace_back(
+    PipelineEntry{desc, static_cast<GLuint>(desc.shader), vao, desc.vertex_layout.stride});
   return static_cast<Pipeline>(_pipelines.size());
 }
 
@@ -453,7 +634,12 @@ void GLContext::destroy_pipeline(Pipeline pip) {
   }
   const auto idx = static_cast<size_t>(pip);
   kawa_assert(idx <= _pipelines.size());
-  _pipelines[idx - 1].program_id = 0;
+  auto& entry = _pipelines[idx - 1];
+  if (entry.vao != 0) {
+    glDeleteVertexArrays(1, &entry.vao);
+    entry.vao = 0;
+  }
+  entry.program_id = 0;
 }
 
 void GLContext::bind_pipeline(Pipeline pip) {
@@ -468,6 +654,9 @@ void GLContext::bind_pipeline(Pipeline pip) {
   }
 
   _topology = entry.desc.topology;
+  _current_vao = entry.vao;
+  _current_vertex_stride = entry.vertex_stride;
+  glCheckError(glBindVertexArray(entry.vao));
   glCheckError(glUseProgram(entry.program_id));
 
   // rasterizer
@@ -514,16 +703,26 @@ void GLContext::bind_pipeline(Pipeline pip) {
 void GLContext::bind_vertex(Buffer buff, size_t offset) {
   kawa_assert(_initialized);
   kawa_assert(buff != BUFFER_NONE);
-  KAWA_UNUSED(offset);
-  // TODO: define buffer format
-  // glVertexArrayVertexBuffer(_vao, 0, static_cast<GLuint>(buff), offset, sizeof(Vertex));
+  kawa_assert(_current_vao != 0);
+  glCheckError(glVertexArrayVertexBuffer(_current_vao, 0, static_cast<GLuint>(buff),
+                                         static_cast<GLintptr>(offset),
+                                         static_cast<GLsizei>(_current_vertex_stride)));
 }
 
 void GLContext::bind_index(Buffer buff, size_t offset) {
   kawa_assert(_initialized);
   kawa_assert(buff != BUFFER_NONE);
+  kawa_assert(_current_vao != 0);
   KAWA_UNUSED(offset);
-  glCheckError(glVertexArrayElementBuffer(_vao, static_cast<GLuint>(buff)));
+  glCheckError(glVertexArrayElementBuffer(_current_vao, static_cast<GLuint>(buff)));
+}
+
+void GLContext::bind_uniform_buffer(u32 slot, Buffer buff, size_t offset, size_t size) {
+  kawa_assert(_initialized);
+  kawa_assert(buff != BUFFER_NONE);
+  kawa_assert(size > 0);
+  glCheckError(glBindBufferRange(GL_UNIFORM_BUFFER, slot, static_cast<GLuint>(buff),
+                                 static_cast<GLintptr>(offset), static_cast<GLsizeiptr>(size)));
 }
 
 void GLContext::bind_texture(u32 slot, Texture tex) {
