@@ -47,8 +47,8 @@ Optional<FontAtlas> create_atlas(rhi::IRenderDevice& device, u32 width, u32 heig
     .mipmaps = false,
     .sampler =
       {
-        .min_filter = rhi::TextureFilter::Linear,
-        .mag_filter = rhi::TextureFilter::Linear,
+        .min_filter = rhi::TextureFilter::Nearest,
+        .mag_filter = rhi::TextureFilter::Nearest,
         .wrap_u = rhi::TextureWrap::ClampToEdge,
         .wrap_v = rhi::TextureWrap::ClampToEdge,
         .mipmaps = false,

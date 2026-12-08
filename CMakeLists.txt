@@ -38,6 +38,7 @@ set(ENGINE_SOURCES
   "${SRC_DIR}/assets/asset_manager.cpp"
   "${SRC_DIR}/assets/font.cpp"
   "${SRC_DIR}/assets/sprite.cpp"
+  "${SRC_DIR}/render/renderer2d.cpp"
   "${SRC_DIR}/model/boss_type.cpp"
   "${SRC_DIR}/model/entity_type.cpp"
   "${SRC_DIR}/model/player_type.cpp"
