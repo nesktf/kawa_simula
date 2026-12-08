@@ -58,6 +58,8 @@ set(ENGINE_SOURCES
 set(ENTRY_SOURCES
   "${SRC_DIR}/main.cpp"
   "${SRC_DIR}/game.cpp"
+  "${SRC_DIR}/render/device.cpp"
+  "${SRC_DIR}/render/backend/opengl/context.cpp"
 )
 
 find_package(PkgConfig REQUIRED)
