@@ -23,7 +23,7 @@ public:
   static constexpr SFXId DEFAULT_SFX = SFX_ID_DEFAULT;
 
 public:
-  static void initialize(rhi::IRenderDevice& device);
+  static void initialize(const stdfs::path& asset_dir, rhi::IRenderDevice& device);
   static void destroy();
   static void clear();
 

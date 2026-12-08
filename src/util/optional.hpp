@@ -48,21 +48,23 @@ public:
   friend constexpr bool operator==(T lhs, const NullInt& rhs) noexcept { return lhs == rhs._val; }
 
 public:
-  bool has_value() const noexcept { return _val != NullVal; }
+  constexpr void reset(T val = NullVal) { _val = val; }
 
-  explicit operator bool() const noexcept { return has_value(); }
+  constexpr bool has_value() const noexcept { return _val != NullVal; }
+
+  constexpr explicit operator bool() const noexcept { return has_value(); }
 
   template<typename U>
-  T value_or(U&& def) && {
+  constexpr T value_or(U&& def) && {
     return has_value() ? std::move(_val) : static_cast<T>(std::forward<U>(def));
   }
 
   template<typename U>
-  T value_or(U&& def) const& {
+  constexpr T value_or(U&& def) const& {
     return has_value() ? _val : static_cast<T>(std::forward<U>(def));
   }
 
-  T&& value() && {
+  constexpr T&& value() && {
 #ifdef __cpp_exceptions
     if (_val == NullVal) {
       throw ntf::BadOptionalAccess();
@@ -73,7 +75,7 @@ public:
     return std::move(_val);
   }
 
-  T&& value() const&& {
+  constexpr T&& value() const&& {
 #ifdef __cpp_exceptions
     if (_val == NullVal) {
       throw ntf::BadOptionalAccess();
@@ -84,7 +86,7 @@ public:
     return std::move(_val);
   }
 
-  T& value() & {
+  constexpr T& value() & {
 #ifdef __cpp_exceptions
     if (_val == NullVal) {
       throw ntf::BadOptionalAccess();
@@ -95,7 +97,7 @@ public:
     return _val;
   }
 
-  const T& value() const& {
+  constexpr const T& value() const& {
 #ifdef __cpp_exceptions
     if (_val == NullVal) {
       throw ntf::BadOptionalAccess();
@@ -106,12 +108,12 @@ public:
     return _val;
   }
 
-  T& operator*() {
+  constexpr T& operator*() {
     kawa_assert(_val != NullVal, "Empty NullInt");
     return _val;
   }
 
-  const T& operator*() const {
+  constexpr const T& operator*() const {
     kawa_assert(_val != NullVal, "Empty NullInt");
     return _val;
   }

@@ -8,6 +8,7 @@
 int main(int argc, char* argv[]) {
   std::string mods_dir = "build/mods";
   std::string saves_dir = "saves";
+  std::string asset_dir = "build/";
 
   for (int i = 1; i < argc; ++i) {
     const std::string_view arg{argv[i]};
@@ -15,12 +16,14 @@ int main(int argc, char* argv[]) {
       mods_dir = argv[++i];
     } else if (arg == "--saves-dir" && i + 1 < argc) {
       saves_dir = argv[++i];
+    } else if (arg == "--asset-dir" && i + 1 < argc) {
+      asset_dir = argv[++i];
     }
   }
 
   try {
     kawa::Logger::set_level(kawa::LogLevel::Verbose);
-    kawa::GameContext game(kawa::GamePaths(mods_dir, saves_dir));
+    kawa::GameContext game(kawa::GamePaths(mods_dir, saves_dir, std::move(asset_dir)));
     game.init();
     game.run();
   } catch (const sol::error& ex) {

@@ -24,6 +24,7 @@ set(CMAKE_C_FLAGS_RELEASE "-O3")
 string(APPEND CMAKE_CXX_FLAGS " $ENV{CXXFLAGS} -Wall -Wextra -Wpedantic -Wno-psabi -Wno-template-body")
 set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g2 -ggdb")
 set(CMAKE_CXX_FLAGS_RELEASE "-O3")
+set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 # engine sources
 set(ENGINE_SOURCES
@@ -35,6 +36,7 @@ set(ENGINE_SOURCES
   "${SRC_DIR}/package/save_store.cpp"
   "${SRC_DIR}/package/mod_loader.cpp"
   "${SRC_DIR}/assets/asset_manager.cpp"
+  "${SRC_DIR}/assets/font.cpp"
   "${SRC_DIR}/assets/sprite.cpp"
   "${SRC_DIR}/model/boss_type.cpp"
   "${SRC_DIR}/model/entity_type.cpp"
@@ -154,29 +156,23 @@ list(APPEND APP_SOURCES ${IMGUI_SOURCES})
 list(APPEND APP_INCLUDE "${LIB_DIR}/glad/include")
 list(APPEND APP_SOURCES "${LIB_DIR}/glad/src/glad.c")
 
-# package testmod -> ${CMAKE_BINARY_DIR}/mods/testmod.kawa
-find_program(ZIP_EXECUTABLE zip REQUIRED)
-set(TESTMOD_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/res/packages/testmod")
-set(TESTMOD_OUT_DIR "${CMAKE_BINARY_DIR}/mods")
-set(TESTMOD_ARCHIVE "${TESTMOD_OUT_DIR}/testmod.kawa")
-file(GLOB_RECURSE TESTMOD_FILES CONFIGURE_DEPENDS "${TESTMOD_SRC_DIR}/*")
-
-add_custom_command(
-  OUTPUT "${TESTMOD_ARCHIVE}"
-  COMMAND ${CMAKE_COMMAND} -E make_directory "${TESTMOD_OUT_DIR}"
-  COMMAND ${CMAKE_COMMAND} -E rm -f "${TESTMOD_ARCHIVE}"
-  COMMAND ${ZIP_EXECUTABLE} -r -q "${TESTMOD_ARCHIVE}" .
-  WORKING_DIRECTORY "${TESTMOD_SRC_DIR}"
-  DEPENDS ${TESTMOD_FILES}
-  COMMENT "Packaging testmod into ${TESTMOD_ARCHIVE}"
+include(KawaGenPackage)
+kawa_gen_package(
+  NAME "kwassets"
+  SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/res/assets"
+  OUT_DIR "${CMAKE_BINARY_DIR}"
 )
-add_custom_target(testmod ALL DEPENDS "${TESTMOD_ARCHIVE}")
+kawa_gen_package(
+  NAME "testmod"
+  SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/res/packages/testmod"
+  OUT_DIR "${CMAKE_BINARY_DIR}/mods"
+)
 
 add_executable(${PROJECT_NAME} ${ENTRY_SOURCES} ${APP_SOURCES})
 target_include_directories(${PROJECT_NAME} PRIVATE ${APP_INCLUDE})
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 20)
 target_link_libraries(${PROJECT_NAME} PRIVATE kawa_simula_lib ${APP_LINK})
-add_dependencies(${PROJECT_NAME} testmod)
+add_dependencies(${PROJECT_NAME} kwassets testmod)
 
 if (KAWA_BUILD_TESTS)
   enable_testing()

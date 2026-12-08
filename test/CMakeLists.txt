@@ -28,6 +28,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/.
 target_compile_definitions(${PROJECT_NAME} PRIVATE
   KAWA_TESTMOD_PATH="${CMAKE_BINARY_DIR}/mods/testmod.kawa"
   KAWA_TEST_MODS_DIR="${CMAKE_BINARY_DIR}/mods"
+  KAWA_ASSET_DIR="${CMAKE_BINARY_DIR}"
 )
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 20)
 

@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "assets/sprite.hpp"
 #include "package/mod_loader.hpp"
 
 #include <atomic>

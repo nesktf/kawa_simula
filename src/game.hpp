@@ -15,6 +15,7 @@ namespace kawa {
 struct GamePaths {
   stdfs::path mods_dir;
   stdfs::path saves_dir;
+  stdfs::path asset_dir;
 };
 
 class GameContext final : public IDisplayListener {

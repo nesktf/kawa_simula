@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "assets/asset_manager.hpp"
+#include "assets/font.hpp"
 #include "package/mod_loader.hpp"
 
 #include <atomic>
@@ -103,7 +104,7 @@ private:
 
 TEST_CASE("AssetManager loads sprites, atlases, and anims from testmod.kawa", "[assets/sprite]") {
   NullRenderDevice device;
-  AssetManager::initialize(device);
+  AssetManager::initialize(KAWA_ASSET_DIR, device);
   DeferFn cleanup = AssetManager::destroy;
 
   REQUIRE(AssetManager::sprite_count() == 1);
@@ -116,9 +117,10 @@ TEST_CASE("AssetManager loads sprites, atlases, and anims from testmod.kawa", "[
   REQUIRE(ready.load());
 
   const size_t loaded = AssetManager::load_from_packages(packages);
-  CHECK(loaded == 17); // 3 standalone sprites, 11 atlas sprites, 3 anims
+  CHECK(loaded == 18); // 3 standalone sprites, 11 atlas sprites, 3 anims, 1 font
   CHECK(AssetManager::sprite_count() == 15);
   CHECK(AssetManager::anim_count() == 4);
+  CHECK(AssetManager::font_count() == 2);
 
   const SpriteId marisa_id =
     AssetManager::find_sprite(NamespacedKey::of("kawa_testmod", "marisa_p"));
@@ -152,6 +154,37 @@ TEST_CASE("AssetManager loads sprites, atlases, and anims from testmod.kawa", "[
   CHECK(fairy_idle.frames()[1] != AssetManager::DEFAULT_SPRITE);
   CHECK(fairy_idle.frames()[2] != AssetManager::DEFAULT_SPRITE);
   CHECK(fairy_idle.delays()[0] == 5);
+
+  const FontId font_id =
+    AssetManager::find_font(NamespacedKey::of("kawa_testmod", "IzayoiMonospaced"));
+  REQUIRE(font_id != AssetManager::DEFAULT_FONT);
+  const auto& font = AssetManager::get_font(font_id);
+  CHECK(font.texture() != rhi::TEXTURE_NONE);
+
+  auto glyph_a = font.glyph_at('A', 24, 0);
+  REQUIRE(glyph_a.has_value());
+  CHECK(glyph_a->size.x > 0.f);
+  CHECK(glyph_a->size.y > 0.f);
+  CHECK(glyph_a->advance > 0.f);
+
+  std::string_view baka = "バカ";
+  const u32 cp_ba = decode_utf8_next(baka);
+  const u32 cp_ka = decode_utf8_next(baka);
+  CHECK(cp_ba == 0x30D0);
+  CHECK(cp_ka == 0x30AB);
+  CHECK(baka.empty());
+
+  auto glyph_ba = font.glyph_at(cp_ba, 24, 2);
+  REQUIRE(glyph_ba.has_value());
+  CHECK(glyph_ba->size.x > 0.f);
+  CHECK(glyph_ba->size.y > 0.f);
+  CHECK(glyph_ba->uv_rect.z > glyph_ba->uv_rect.x);
+  CHECK(glyph_ba->uv_rect.w > glyph_ba->uv_rect.y);
+
+  const Vec2f32 dims = font.measure_text("バカ", 24, 2);
+  CHECK(dims.x > 0.f);
+  CHECK(dims.y > 0.f);
+  CHECK(device.texture_updates >= 3);
 
   cleanup.invoke();
   CHECK(device.live_textures.empty());

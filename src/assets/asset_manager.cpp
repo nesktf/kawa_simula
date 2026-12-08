@@ -33,10 +33,13 @@ using KeyMap = std::unordered_map<NamespacedKey, T, NamespacedKey::Hash>;
 
 class Self {
 public:
-  Self(rhi::IRenderDevice& device_) : device(device_) {}
+  Self(rhi::IRenderDevice& device_, FT_Library ft_lib_, ZZipDir&& asset_zip_) :
+      device(device_), ft_lib(ft_lib_), asset_zip(std::move(asset_zip_)) {}
 
 public:
   Ref<rhi::IRenderDevice> device;
+  FT_Library ft_lib;
+  ZZipDir asset_zip;
   Vec<rhi::Texture> textures;
   Vec<SpriteData> sprites;
   Vec<AnimData> anims;
@@ -86,16 +89,36 @@ void create_default_assets() {
   constexpr Array<u16, 1> delays = {1};
   self->anims.emplace_back(AssetManager::DEFAULT_ANIM, default_key, frames, delays, true);
 
-  self->fonts.emplace_back(AssetManager::DEFAULT_FONT, *missing_tex, default_key);
+  auto font_file = open_zip_file(self->asset_zip.get(), "KDOS_BIOS.ttf");
+  if (!font_file) {
+    kawa_panic("Can't find default font file");
+  }
+
+  // emplaces font at idx 0
+  FontData::load_from_zip(self->fonts, self->device, self->ft_lib,
+                          NamespacedKey::of("kawa", "kdos_bios"), std::move(*font_file), 8);
   self->bgm.emplace_back(AssetManager::DEFAULT_BGM, default_key);
   self->sfx.emplace_back(AssetManager::DEFAULT_SFX, default_key);
 }
 
 } // namespace
 
-void AssetManager::initialize(rhi::IRenderDevice& device) {
+void AssetManager::initialize(const stdfs::path& asset_dir, rhi::IRenderDevice& device) {
   kawa_assert(!self.has_value(), "Asset manager already initialized");
-  self.emplace(device);
+  FT_Library ft_lib = nullptr;
+  if (FT_Init_FreeType(&ft_lib) != 0) {
+    kawa_panic("Failed to initialize FreeType");
+  }
+  const auto asset_path = asset_dir / std::string("kwassets.kawa");
+  if (!stdfs::exists(asset_path) || stdfs::is_directory(asset_path)) {
+    kawa_panic("Asset file not found");
+  }
+  auto asset_file = open_zip_dir(asset_path.c_str());
+  if (!asset_file) {
+    kawa_panic("Asset file not found");
+  }
+
+  self.emplace(device, ft_lib, std::move(*asset_file));
 
   clear();
 }
@@ -104,7 +127,12 @@ void AssetManager::destroy() {
   if (!self.has_value()) {
     return;
   }
+  self->fonts.clear();
   destroy_textures();
+  if (self->ft_lib) {
+    FT_Done_FreeType(self->ft_lib);
+    self->ft_lib = nullptr;
+  }
   self.reset();
 }
 
@@ -218,9 +246,25 @@ size_t AssetManager::load_from_packages(const ModPackageList& packages) {
     }
   }
 
-  kawa_info("Loaded {} sprites in {} atlas page(s) and {} anims", loaded_sprites, page_count,
-            loaded_anims);
-  return loaded_sprites + loaded_anims;
+  size_t loaded_fonts = 0;
+  for (const auto& [mod_id, asset_list] : packages.assets) {
+    for (const auto& font : asset_list.fonts) {
+      auto file = open_zip_file(font.archive, font.path.c_str());
+      kawa_assert(file); // we checked before and this *should* always be valid
+      auto id = FontData::load_from_zip(self->fonts, *self->device, self->ft_lib, font.id,
+                                        std::move(*file), font.pixel_size);
+      if (!id) {
+        // probably a corrupt file
+        continue;
+      }
+      self->font_map.insert_or_assign(font.id, *id);
+      ++loaded_fonts;
+    }
+  }
+
+  kawa_debug("Loaded {} sprites in {} atlas page(s), {} anim(s), and {} font(s)", loaded_sprites,
+             page_count, loaded_anims, loaded_fonts);
+  return loaded_sprites + loaded_anims + loaded_fonts;
 }
 
 SpriteId AssetManager::find_sprite(const NamespacedKey& key) {

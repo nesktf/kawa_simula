@@ -65,21 +65,12 @@ void GameContext::init() {
   }
   kawa_debug("Render device initialized: {}", _render_device->name());
 
-  AssetManager::initialize(*_render_device);
+  AssetManager::initialize(_paths.asset_dir, *_render_device);
   kawa_debug("Asset manager initialized");
-
-  enum LoadState {
-    INITIAL_LOADING,
-    LOADING_ASSETS,
-    MOD_SETUP,
-  } _state = INITIAL_LOADING;
 
   std::atomic<bool> list_ready{false};
   ModPackageList::scan_and_load(_paths.mods_dir, _packages, list_ready);
-
-  while (!list_ready.load()) {
-    // TODO: render keiki_cuisine here
-  }
+  // TODO: render something while loading
   ModPackageList::finalize_thread();
 
   kawa_info("Mod list:");
@@ -113,14 +104,13 @@ void GameContext::init() {
     }
   }
 
-  _state = LOADING_ASSETS;
-  // TODO: load assets here...
+  AssetManager::load_from_packages(_packages);
 
-  _state = MOD_SETUP;
   Vec<ModId> errored;
   const u32 mod_count = _script.init(_packages.lang_store, _saves,
                                      {_packages.mods.data(), _packages.mods.size()}, errored);
   kawa_info("Loaded {} mods", mod_count);
+  // TODO: clean up assets from errored mods
 
   kawa_info("Ohayou1!1!!!");
 }
