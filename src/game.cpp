@@ -1,6 +1,6 @@
 #include "game.hpp"
 
-// #include "assets/asset_manager.hpp"
+#include "assets/asset_manager.hpp"
 #include "model/registry.hpp"
 #include "package/mod_loader.hpp"
 #include "util/logger.hpp"
@@ -31,7 +31,7 @@ GameContext::GameContext(GamePaths&& paths) :
 GameContext::~GameContext() {
   _stage.reset();
   EntityRegistry::destroy();
-  // AssetManager::destroy();
+  AssetManager::destroy();
   _render_device.reset();
   _display.destroy();
   _script.reset();
@@ -55,7 +55,6 @@ void GameContext::init() {
   _display.init("kawa", display_mode, s_start_fullscreen, this);
   kawa_debug("Display initialized");
 
-  // AssetManager::initialize();
   EntityRegistry::initialize();
   kawa_debug("Entity registry initialized");
 
@@ -65,6 +64,9 @@ void GameContext::init() {
     kawa_panic("Failed to initialize render device");
   }
   kawa_debug("Render device initialized: {}", _render_device->name());
+
+  AssetManager::initialize(*_render_device);
+  kawa_debug("Asset manager initialized");
 
   enum LoadState {
     INITIAL_LOADING,

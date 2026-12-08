@@ -2,6 +2,7 @@
 
 #include "util/identifier.hpp"
 
+#include <chimatools/chimatools.hpp>
 #include <zzip/zzip.h>
 
 #include <iostream>
@@ -59,6 +60,18 @@ protected:
 class ZZipInStream final : private ZZipInStreamBase, public std::istream {
 public:
   explicit ZZipInStream(ZZIP_FILE* fp, size_t buffer_size = 1024);
+};
+
+class ZZipChimaLoader {
+public:
+  ZZipChimaLoader(ZZIP_DIR* dp);
+
+public:
+  chima::Expected<chima::Image> load_image_file(const char* path, chima::ImageDepth depth,
+                                                u32 flags = 0);
+
+private:
+  ZZIP_DIR* _dp;
 };
 
 } // namespace kawa

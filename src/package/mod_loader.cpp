@@ -1,5 +1,6 @@
 #include "package/mod_loader.hpp"
 
+#include "assets/sprite.hpp"
 #include "script/context.hpp"
 #include "util/identifier.hpp"
 #include "util/logger.hpp"
@@ -31,7 +32,7 @@ namespace {
 
 using ModSpriteEntry = ModPackageList::SpriteEntry;
 using ModFontEntry = ModPackageList::FontEntry;
-using ModAtlasSpriteEntry = ModPackageList::AtlasSpriteEntry;
+using ModAtlasSpriteEntry = AtlasSpriteEntry;
 using ModAtlasEntry = ModPackageList::AtlasEntry;
 using ModAnimEntry = ModPackageList::AnimEntry;
 using ModBGMEntry = ModPackageList::BGMEntry;
@@ -129,11 +130,11 @@ ModAssetList parse_package_assets(std::string_view mod_id, ZZIP_DIR* archive, so
         return;
       }
 
-      Vec<u32> delay;
+      Vec<u16> delay;
       tbl_delays->for_each([&](sol::object tbl_key2, sol::object delay_value) {
         KAWA_UNUSED(tbl_key2);
-        if (delay_value.is<u32>()) {
-          delay.push_back(delay_value.as<u32>());
+        if (delay_value.is<u16>()) {
+          delay.push_back(delay_value.as<u16>());
         }
       });
       if (delay.empty()) {

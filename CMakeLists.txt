@@ -35,6 +35,7 @@ set(ENGINE_SOURCES
   "${SRC_DIR}/package/save_store.cpp"
   "${SRC_DIR}/package/mod_loader.cpp"
   "${SRC_DIR}/assets/asset_manager.cpp"
+  "${SRC_DIR}/assets/sprite.cpp"
   "${SRC_DIR}/model/boss_type.cpp"
   "${SRC_DIR}/model/entity_type.cpp"
   "${SRC_DIR}/model/player_type.cpp"

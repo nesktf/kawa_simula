@@ -1,6 +1,7 @@
 #pragma once
 
 #include "assets/sprite.hpp"
+#include "package/mod_loader.hpp"
 
 namespace kawa {
 
@@ -15,19 +16,20 @@ private:
   AssetManager() = default;
 
 public:
-  static constexpr SpriteId DEFAULT_SPRITE = (SpriteId)0;
-  static constexpr AnimId DEFAULT_ANIM = (AnimId)0;
-  static constexpr FontId DEFAULT_FONT = (FontId)0;
-  static constexpr BGMId DEFAULT_BGM = (BGMId)0;
-  static constexpr SFXId DEFAULT_SFX = (SFXId)0;
+  static constexpr SpriteId DEFAULT_SPRITE = SPRITE_ID_DEFAULT;
+  static constexpr AnimId DEFAULT_ANIM = ANIM_ID_DEFAULT;
+  static constexpr FontId DEFAULT_FONT = FONT_ID_DEFAULT;
+  static constexpr BGMId DEFAULT_BGM = BGM_ID_DEFAULT;
+  static constexpr SFXId DEFAULT_SFX = SFX_ID_DEFAULT;
 
 public:
-  static void initialize();
+  static void initialize(rhi::IRenderDevice& device);
   static void destroy();
   static void clear();
 
 public:
-  static size_t load_sprites_and_anims(chima::Spritesheet& sheet);
+  static size_t load_from_packages(const ModPackageList& packages);
+  static size_t load_sprites_from_sheet(const chima::Spritesheet& sheet);
 
 public:
   static SpriteId find_sprite(const NamespacedKey& key);

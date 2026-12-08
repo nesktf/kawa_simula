@@ -9,6 +9,8 @@ namespace kawa {
 
 namespace stdfs = std::filesystem;
 
+struct AtlasSpriteEntry;
+
 struct ModManifest {
   stdfs::path kawa_path;
   ZZipDir archive;
@@ -35,12 +37,6 @@ public:
     u32 pixel_size;
   };
 
-  struct AtlasSpriteEntry {
-    NamespacedKey name;
-    u32 x, y;
-    u32 width, height;
-  };
-
   struct AtlasEntry {
     ZZIP_DIR* archive; // owned by ModManifest
     stdfs::path path;  // relative to archive root
@@ -50,7 +46,7 @@ public:
   struct AnimEntry {
     NamespacedKey id;
     Vec<NamespacedKey> frames;
-    Vec<u32> delay;
+    Vec<u16> delay;
     bool loop;
   };
 

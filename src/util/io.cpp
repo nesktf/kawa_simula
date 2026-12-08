@@ -135,4 +135,74 @@ auto ZZipStreamBuf::underflow() -> int_type {
 ZZipInStream::ZZipInStream(ZZIP_FILE* fp, size_t buffer_size) :
     ZZipInStreamBase(fp, buffer_size), std::istream(&_buf) {}
 
+ZZipChimaLoader::ZZipChimaLoader(ZZIP_DIR* dp) : _dp(dp) {
+  kawa_assert(_dp);
+}
+
+namespace {
+
+struct ZZipChimaStream {
+  ZZIP_FILE* fp;
+  bool eof;
+};
+
+constexpr chima_StreamFunc CHIMA_ZIP_FUNCS{
+  .read = [](void* buff, size_t sz, size_t nmemb, void* src) -> size_t {
+    auto& st = *static_cast<ZZipChimaStream*>(src);
+    kawa_assert(st.fp);
+    if (sz == 0 || nmemb == 0) {
+      return 0;
+    }
+    const auto n = zzip_file_read(st.fp, buff, sz * nmemb);
+    if (n <= 0) {
+      st.eof = true;
+      return 0;
+    }
+    return static_cast<size_t>(n) / sz;
+  },
+  .seek = [](void* src, long offset, int origin) -> int {
+    auto& st = *static_cast<ZZipChimaStream*>(src);
+    kawa_assert(st.fp);
+    int flag = SEEK_SET;
+    switch (origin) {
+      case CHIMA_SEEK_SET: {
+        flag = SEEK_SET;
+      } break;
+      case CHIMA_SEEK_CUR: {
+        flag = SEEK_CUR;
+      } break;
+      case CHIMA_SEEK_END: {
+        flag = SEEK_END;
+      } break;
+    }
+    if (zzip_seek(st.fp, offset, flag) < 0) {
+      return -1;
+    }
+    st.eof = false;
+    return 0;
+  },
+  .tell = [](void* src) -> long {
+    auto& st = *static_cast<ZZipChimaStream*>(src);
+    kawa_assert(st.fp);
+    return static_cast<long>(zzip_tell(st.fp));
+  },
+  .eof = [](void* src) -> int {
+    auto& st = *static_cast<ZZipChimaStream*>(src);
+    return st.eof;
+  },
+};
+
+} // namespace
+
+chima::Expected<chima::Image>
+ZZipChimaLoader::load_image_file(const char* path, chima::ImageDepth depth, u32 flags) {
+  kawa_assert(path);
+  auto file = open_zip_file(_dp, path);
+  if (!file) {
+    return {chima::unexpect, CHIMA_ERROR_IO};
+  }
+  ZZipChimaStream stream{file->get(), false};
+  return chima::Image::load(CHIMA_ZIP_FUNCS, &stream, depth, flags);
+}
+
 } // namespace kawa
