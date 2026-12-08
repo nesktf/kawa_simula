@@ -11,18 +11,6 @@
 
 namespace kawa {
 
-GameContext::GameContext(GamePaths&& paths) :
-    _paths(std::move(paths)), _display(), _script(), _saves(), _stage() {}
-
-GameContext::~GameContext() {
-  _stage.reset();
-  EntityRegistry::destroy();
-  // AssetManager::destroy();
-  _display.destroy();
-  _script.reset();
-  kawa_info("bye bye! (in mario voice)");
-}
-
 namespace {
 
 GameContext* s_the_game = nullptr;
@@ -36,6 +24,19 @@ constexpr bool s_start_fullscreen = false;
 #endif
 
 } // namespace
+
+GameContext::GameContext(GamePaths&& paths) :
+    _paths(std::move(paths)), _display(), _script(), _saves(), _stage() {}
+
+GameContext::~GameContext() {
+  _stage.reset();
+  EntityRegistry::destroy();
+  // AssetManager::destroy();
+  _render_device.reset();
+  _display.destroy();
+  _script.reset();
+  kawa_info("bye bye! (in mario voice)");
+}
 
 GameContext& GameContext::instance() {
   kawa_assert(s_the_game, "Game uninitialized");
@@ -52,16 +53,18 @@ void GameContext::init() {
   };
 
   _display.init("kawa", display_mode, s_start_fullscreen, this);
-  kawa_info("Display initialized");
-
-  if (!gladLoadGLLoader((GLADloadproc)Display::proc_address_func())) {
-    kawa_panic("Failed to initialize GLAD");
-  }
+  kawa_debug("Display initialized");
 
   // AssetManager::initialize();
   EntityRegistry::initialize();
+  kawa_debug("Entity registry initialized");
 
-  kawa_info("Entity registry initialized");
+  _render_device = rhi::IRenderDevice::create_device(rhi::RenderBackend::CoreOpenGL);
+  kawa_assert(_render_device);
+  if (!_render_device->init((void*)Display::proc_address_func())) {
+    kawa_panic("Failed to initialize render device");
+  }
+  kawa_debug("Render device initialized: {}", _render_device->name());
 
   enum LoadState {
     INITIAL_LOADING,
@@ -120,11 +123,22 @@ void GameContext::init() {
   kawa_info("Ohayou1!1!!!");
 }
 
-void GameContext::run() {}
+void GameContext::run() {
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  while (!_display.should_close()) {
+    _display.poll_events();
+
+    _render_device->clear(rhi::CLEAR_COLOR, rhi::Vec4f32{.2f, .2f, .2f, 1.f});
+
+    _display.swap_buffers();
+  }
+}
 
 void GameContext::on_fb_resize(i32 width, i32 height) {
-  KAWA_UNUSED(width);
-  KAWA_UNUSED(height);
+  if (_render_device) {
+    _render_device->set_viewport(0, 0, width, height);
+  }
 }
 
 void GameContext::on_mouse_button(InputButton button, bool pressed) {
@@ -142,9 +156,10 @@ void GameContext::on_scroll(f64 yoffset) {
 }
 
 void GameContext::on_key(InputKey key, bool pressed, bool repeat) {
-  KAWA_UNUSED(key);
-  KAWA_UNUSED(pressed);
   KAWA_UNUSED(repeat);
+  if (key == InputKey::KEY_ESCAPE && pressed) {
+    _display.close();
+  }
 }
 
 void GameContext::on_char(u32 codepoint) {

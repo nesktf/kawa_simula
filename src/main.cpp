@@ -19,6 +19,7 @@ int main(int argc, char* argv[]) {
   }
 
   try {
+    kawa::Logger::set_level(kawa::LogLevel::Verbose);
     kawa::GameContext game(kawa::GamePaths(mods_dir, saves_dir));
     game.init();
     game.run();

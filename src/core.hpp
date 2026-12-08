@@ -167,8 +167,6 @@ KAWA_NON_NULL_ENUM_HANDLE(EnemyId, ENEMY_ID_NONE, u32, -1);
 KAWA_NON_NULL_ENUM_HANDLE(ItemId, ITEM_ID_NONE, u32, -1);
 KAWA_NON_NULL_ENUM_HANDLE(StageId, STAGE_ID_NONE, u32, -1);
 KAWA_NON_NULL_ENUM_HANDLE(StoryId, STORY_ID_NONE, u32, -1);
-KAWA_NON_NULL_ENUM_HANDLE(TextureId, TEXTURE_ID_NONE, u32,
-                          0); // 0 to match opengl, this handle is just GLuint
 
 // these have a default fallback
 KAWA_ENUM_HANDLE(SpriteId, SPRITE_ID_DEFAULT, u32, 0);

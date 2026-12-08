@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/device.hpp"
 #include "util/identifier.hpp"
 
 #define CHIMA_INCLUDE_IOSTREAM
@@ -20,12 +21,12 @@ struct SpriteArea {
 
 class SpriteData {
 public:
-  SpriteData(SpriteId id, TextureId texture, const NamespacedKey& key, const SpriteArea& area);
+  SpriteData(SpriteId id, rhi::Texture texture, const NamespacedKey& key, const SpriteArea& area);
 
 public:
   SpriteId id() const noexcept { return _id; }
 
-  TextureId texture() const noexcept { return _texture; }
+  rhi::Texture texture() const noexcept { return _texture; }
 
   const NamespacedKey& key() const noexcept { return _key; }
 
@@ -33,7 +34,7 @@ public:
 
 public:
   SpriteId _id;
-  TextureId _texture;
+  rhi::Texture _texture;
   NamespacedKey _key;
   SpriteArea _area;
 };

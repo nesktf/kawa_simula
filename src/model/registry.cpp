@@ -28,7 +28,6 @@ Optional<Self> self;
 void EntityRegistry::initialize() {
   self.emplace();
   // TODO: add default entities here
-  kawa_debug("Entity registry initialized");
 }
 
 void EntityRegistry::destroy() {

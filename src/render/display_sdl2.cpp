@@ -590,6 +590,10 @@ bool Display::is_active() const {
   return (SDL_GetWindowFlags((SDL_Window*)_handle) & SDL_WINDOW_INPUT_FOCUS) != 0;
 }
 
+void Display::close() {
+  _should_close = true;
+}
+
 bool Display::should_close() const {
   return _should_close;
 }

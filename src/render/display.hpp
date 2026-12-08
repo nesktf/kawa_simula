@@ -129,6 +129,7 @@ public:
   void set_swap_interval(i32 interval);
   bool is_active() const;
   bool should_close() const;
+  void close();
   std::pair<i32, i32> fb_size() const;
   void set_grabbed(bool grabbed);
   bool is_grabbed() const;

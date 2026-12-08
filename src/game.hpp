@@ -2,6 +2,7 @@
 
 #include "package/mod_loader.hpp"
 #include "package/save_store.hpp"
+#include "render/device.hpp"
 #include "render/display.hpp"
 #include "script/context.hpp"
 #include "stage/stage.hpp"
@@ -41,6 +42,7 @@ public:
 public:
   GamePaths _paths;
   Display _display;
+  Unq<rhi::IRenderDevice> _render_device;
   ScriptContext _script;
   ModPackageList _packages;
   SaveStore _saves;

@@ -312,6 +312,12 @@ bool Display::is_active() const {
   return _handle ? glfwGetWindowAttrib((GLFWwindow*)_handle, GLFW_FOCUSED) : false;
 }
 
+void Display::close() {
+  if (_handle) {
+    glfwSetWindowShouldClose((GLFWwindow*)_handle, 1);
+  }
+}
+
 bool Display::should_close() const {
   return _handle ? glfwWindowShouldClose((GLFWwindow*)_handle) : true;
 }
