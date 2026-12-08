@@ -4,51 +4,66 @@
 
 namespace kawa::gl_shader {
 
-constexpr std::string_view SPRITE_QUAD_VERTEX = R"glsl(
-#version 330 core
+constexpr std::string_view QUAD_2D_VERTEX = R"glsl(
+#version 450 core
 
-uniform mat4 u_transform;
-uniform vec4 u_offset;
+layout(location = 0) in vec2 a_pos;
+layout(location = 1) in vec2 a_uv;
+layout(location = 2) in vec4 a_color;
 
-out vec2 v_texcoord;
+layout(std140, binding = 0) uniform FrameUBO {
+  mat4 u_proj;
+};
 
-const vec2 positions[4] = vec2[](
-  vec2(-1.0, -1.0),  // bottom-left
-  vec2( 1.0, -1.0),  // bottom-right
-  vec2(-1.0,  1.0),  // top-left
-  vec2( 1.0,  1.0)   // top-right
-);
-
-const vec2 texcoords[4] = vec2[](
-  vec2(0.0, 0.0),
-  vec2(1.0, 0.0),
-  vec2(0.0, 1.0),
-  vec2(1.0, 1.0)
-);
+layout(location = 0) out vec2 v_uv;
+layout(location = 1) out vec4 v_color;
 
 void main() {
-  vec2 pos = positions[gl_VertexID];
-  vec2 uv  = texcoords[gl_VertexID];
-
-  v_texcoord.x = uv.x*u_offset.x + u_offset.z;
-  v_texcoord.y = uv.y*u_offset.y + u_offset.w;
-
-  gl_Position = u_transform * vec4(pos, 0.0, 1.0);
+  v_uv = a_uv;
+  v_color = a_color;
+  gl_Position = u_proj * vec4(a_pos, 0.0, 1.0);
 }
 )glsl";
 
-constexpr std::string_view SPRITE_QUAD_FRAGMENT = R"glsl(
-#version 330 core
+constexpr std::string_view QUAD_2D_FRAGMENT = R"glsl(
+#version 450 core
 
-uniform sampler2D u_texture;
+layout(binding = 0) uniform sampler2D u_texture;
 
-in vec2 v_texcoord;
+layout(location = 0) in vec2 v_uv;
+layout(location = 1) in vec4 v_color;
 
-out vec4 FragColor;
+layout(location = 0) out vec4 frag_color;
 
 void main() {
-  //FragColor = vec4(1.0, 0.0, 0.0, 1.0);
-  FragColor = texture(u_texture, v_texcoord);
+  frag_color = texture(u_texture, v_uv) * v_color;
+}
+)glsl";
+
+constexpr std::string_view TEXT_2D_FRAGMENT = R"glsl(
+#version 450 core
+
+layout(binding = 0) uniform sampler2D u_texture;
+
+layout(std140, binding = 1) uniform TextUBO {
+  vec4 u_outline_color;
+};
+
+layout(location = 0) in vec2 v_uv;
+layout(location = 1) in vec4 v_color;
+
+layout(location = 0) out vec4 frag_color;
+
+void main() {
+  vec2 sample_rg = texture(u_texture, v_uv).rg;
+  float fill_a = sample_rg.r * v_color.a;
+  float outline_a = sample_rg.g * u_outline_color.a;
+  float out_a = fill_a + outline_a * (1.0 - fill_a);
+  if (out_a <= 0.0) {
+    discard;
+  }
+  vec3 rgb = (v_color.rgb * fill_a + u_outline_color.rgb * outline_a * (1.0 - fill_a)) / out_a;
+  frag_color = vec4(rgb, out_a);
 }
 )glsl";
 
