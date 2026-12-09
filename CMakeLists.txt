@@ -5,7 +5,11 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 project(kawa_simula CXX C)
 
-option(KAWA_BUILD_TESTS "Build tests" ON)
+if (NINTENDO_SWITCH)
+  set(KAWA_BUILD_TESTS OFF CACHE BOOL "Build tests" FORCE)
+else()
+  option(KAWA_BUILD_TESTS "Build tests" ON)
+endif()
 
 set(LIB_INCLUDE)
 set(LIB_LINK)
@@ -17,7 +21,9 @@ set(SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_ENABLE_EXPORTS ON)
+if (NOT NINTENDO_SWITCH)
+  set(CMAKE_ENABLE_EXPORTS ON)
+endif()
 string(APPEND CMAKE_C_FLAGS " $ENV{CFLAGS} -Wall -Wextra -Wpedantic -Wno-psabi")
 set(CMAKE_C_FLAGS_DEBUG "-O0 -g2 -ggdb")
 set(CMAKE_C_FLAGS_RELEASE "-O3")
@@ -70,24 +76,20 @@ set(ENTRY_SOURCES
 find_package(PkgConfig REQUIRED)
 
 # openal
-pkg_search_module(OPENAL REQUIRED openal)
-list(APPEND LIB_INCLUDE ${OPENAL_INCLUDE_DIRS})
-list(APPEND LIB_LINK ${OPENAL_LIBRARIES})
+pkg_search_module(OPENAL REQUIRED IMPORTED_TARGET openal)
+list(APPEND LIB_LINK PkgConfig::OPENAL)
 
 # freetype
-pkg_search_module(FREETYPE REQUIRED freetype2)
-list(APPEND LIB_INCLUDE ${FREETYPE_INCLUDE_DIRS})
-list(APPEND LIB_LINK ${FREETYPE_LIBRARIES})
+pkg_search_module(FREETYPE REQUIRED IMPORTED_TARGET freetype2)
+list(APPEND LIB_LINK PkgConfig::FREETYPE)
 
 # zzip
-pkg_search_module(ZZIP REQUIRED zziplib)
-list(APPEND LIB_INCLUDE ${ZZIP_INCLUDE_DIRS})
-list(APPEND LIB_LINK ${ZZIP_LIBRARIES})
+pkg_search_module(ZZIP REQUIRED IMPORTED_TARGET zziplib)
+list(APPEND LIB_LINK PkgConfig::ZZIP)
 
 # luajit
-pkg_search_module(LuaJIT REQUIRED luajit)
-list(APPEND LIB_INCLUDE ${LuaJIT_INCLUDE_DIRS})
-list(APPEND LIB_LINK ${LuaJIT_LIBRARIES})
+pkg_search_module(LuaJIT REQUIRED IMPORTED_TARGET luajit)
+list(APPEND LIB_LINK PkgConfig::LuaJIT)
 
 # libfmt
 add_subdirectory("${LIB_DIR}/fmt")
@@ -111,6 +113,9 @@ add_subdirectory("${LIB_DIR}/sol2")
 list(APPEND LIB_LINK sol2::sol2)
 
 # chimatools
+if (NINTENDO_SWITCH)
+  set(CHIMA_BUILD_CLI OFF CACHE BOOL "Build chimatools CLI tools" FORCE)
+endif()
 add_subdirectory("${LIB_DIR}/chimatools")
 list(APPEND LIB_LINK chimatools)
 
@@ -140,23 +145,27 @@ list(APPEND IMGUI_SOURCES "${LIB_DIR}/imgui/backends/imgui_impl_opengl3.cpp")
 list(APPEND APP_INCLUDE "${LIB_DIR}/imgui" "${LIB_DIR}/imgui/backends")
 
 if (WINDOW_BACKEND STREQUAL "SDL2")
-  pkg_search_module(SDL2 REQUIRED sdl2)
-  list(APPEND APP_INCLUDE ${SDL2_INCLUDE_DIRS})
-  list(APPEND APP_LINK ${SDL2_LIBRARIES})
+  pkg_search_module(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+  list(APPEND APP_LINK PkgConfig::SDL2)
   list(APPEND IMGUI_SOURCES "${LIB_DIR}/imgui/backends/imgui_impl_sdl2.cpp")
   list(APPEND ENTRY_SOURCES "${SRC_DIR}/render/display_sdl2.cpp")
 else()
-  pkg_search_module(GLFW REQUIRED glfw3)
-  list(APPEND APP_INCLUDE ${GLFW_INCLUDE_DIRS})
-  list(APPEND APP_LINK ${GLFW_LIBRARIES})
+  pkg_search_module(GLFW REQUIRED IMPORTED_TARGET glfw3)
+  list(APPEND APP_LINK PkgConfig::GLFW)
   list(APPEND IMGUI_SOURCES "${LIB_DIR}/imgui/backends/imgui_impl_glfw.cpp")
   list(APPEND ENTRY_SOURCES "${SRC_DIR}/render/display_glfw.cpp")
 endif()
 list(APPEND APP_SOURCES ${IMGUI_SOURCES})
 
 # glad
-list(APPEND APP_INCLUDE "${LIB_DIR}/glad/include")
-list(APPEND APP_SOURCES "${LIB_DIR}/glad/src/glad.c")
+if (NINTENDO_SWITCH)
+  # prefer switch-glad
+  find_library(GLAD_LIBRARY NAMES glad REQUIRED)
+  list(APPEND APP_LINK ${GLAD_LIBRARY})
+else()
+  list(APPEND APP_INCLUDE "${LIB_DIR}/glad/include")
+  list(APPEND APP_SOURCES "${LIB_DIR}/glad/src/glad.c")
+endif()
 
 include(KawaGenPackage)
 kawa_gen_package(
@@ -171,10 +180,28 @@ kawa_gen_package(
 )
 
 add_executable(${PROJECT_NAME} ${ENTRY_SOURCES} ${APP_SOURCES})
-target_include_directories(${PROJECT_NAME} PRIVATE ${APP_INCLUDE})
+target_include_directories(${PROJECT_NAME} BEFORE PRIVATE ${APP_INCLUDE})
+# hack to make sure imgui works in libnx
+set_source_files_properties("${LIB_DIR}/imgui/backends/imgui_impl_opengl3.cpp"
+  PROPERTIES
+    COMPILE_DEFINITIONS IMGUI_IMPL_OPENGL_LOADER_CUSTOM
+    COMPILE_OPTIONS "-include;glad/glad.h"
+)
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 20)
 target_link_libraries(${PROJECT_NAME} PRIVATE kawa_simula_lib ${APP_LINK})
 add_dependencies(${PROJECT_NAME} kwassets testmod)
+
+if (NINTENDO_SWITCH)
+  nx_generate_nacp(
+    OUTPUT "${CMAKE_BINARY_DIR}/${PROJECT_NAME}.nacp"
+    NAME "Kawa Simula"
+    AUTHOR "nesktf"
+    VERSION "0.1.0"
+  )
+  nx_create_nro(${PROJECT_NAME}
+    NACP "${CMAKE_BINARY_DIR}/${PROJECT_NAME}.nacp"
+  )
+endif()
 
 if (KAWA_BUILD_TESTS)
   enable_testing()

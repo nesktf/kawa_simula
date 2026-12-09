@@ -75,6 +75,9 @@ void close_gl(void) {
         libGL = NULL;
     }
 }
+#elif defined(__SWITCH__)
+static int open_gl(void) { return 0; }
+static void close_gl(void) {}
 #else
 #include <dlfcn.h>
 static void* libGL;
@@ -126,6 +129,10 @@ void close_gl(void) {
 
 static
 void* get_proc(const char *namez) {
+#ifdef __SWITCH__
+    (void)namez;
+    return NULL;
+#else
     void* result = NULL;
     if(libGL == NULL) return NULL;
 
@@ -143,6 +150,7 @@ void* get_proc(const char *namez) {
     }
 
     return result;
+#endif
 }
 
 int gladLoadGL(void) {

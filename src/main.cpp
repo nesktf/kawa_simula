@@ -3,12 +3,26 @@
 
 #include <sol/sol.hpp>
 
+#ifdef __SWITCH__
+#include <switch.h>
+#endif
+
 #include <string_view>
 
 int main(int argc, char* argv[]) {
+#ifdef __SWITCH__
+  socketInitializeDefault();
+  nxlinkStdio();
+  const kawa::DeferFn close_socket = socketExit;
+
+  std::string mods_dir = "sdmc:/switch/kawa_simula/mods";
+  std::string saves_dir = "sdmc:/switch/kawa_simula/saves";
+  std::string asset_dir = "sdmc:/switch/kawa_simula";
+#else
   std::string mods_dir = "build/mods";
   std::string saves_dir = "saves";
   std::string asset_dir = "build/";
+#endif
 
   for (int i = 1; i < argc; ++i) {
     const std::string_view arg{argv[i]};
