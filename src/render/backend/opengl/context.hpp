@@ -82,9 +82,10 @@ public:
 public:
   RenderBackend type() override { return RenderBackend::CoreOpenGL; }
 
-  std::string_view name() override { return "OpenGL 4.6"; }
+  std::string_view name() override { return "OpenGL 4.3"; }
 
 private:
+  std::unordered_map<GLuint, GLenum> _buffer_targets;
   std::unordered_map<GLuint, TextureEntry> _textures;
   std::unordered_map<GLuint, RenderTargetEntry> _render_targets;
   Vec<PipelineEntry> _pipelines;

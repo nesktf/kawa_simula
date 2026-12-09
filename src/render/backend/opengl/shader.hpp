@@ -5,7 +5,7 @@
 namespace kawa::gl_shader {
 
 constexpr std::string_view QUAD_2D_VERTEX = R"glsl(
-#version 450 core
+#version 430 core
 
 layout(location = 0) in vec2 a_pos;
 layout(location = 1) in vec2 a_uv;
@@ -26,7 +26,7 @@ void main() {
 )glsl";
 
 constexpr std::string_view QUAD_2D_FRAGMENT = R"glsl(
-#version 450 core
+#version 430 core
 
 layout(binding = 0) uniform sampler2D u_texture;
 
@@ -41,7 +41,7 @@ void main() {
 )glsl";
 
 constexpr std::string_view TEXT_2D_FRAGMENT = R"glsl(
-#version 450 core
+#version 430 core
 
 layout(binding = 0) uniform sampler2D u_texture;
 
