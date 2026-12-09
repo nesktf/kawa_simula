@@ -3,6 +3,7 @@
 #include "assets/asset_manager.hpp"
 #include "package/mod_loader.hpp"
 #include "render/renderer2d.hpp"
+#include "script/context_impl.hpp"
 
 #include <atomic>
 #include <unordered_map>
@@ -180,4 +181,68 @@ TEST_CASE("Renderer2D batching", "[render/renderer2d]") {
   CHECK(device.live_shaders.empty());
   CHECK(device.live_pipelines.empty());
   CHECK(device.live_rts.empty());
+}
+
+TEST_CASE("Lua draw_* api", "[render/renderer2d][script/draw_api]") {
+  RecordingRenderDevice device;
+  AssetManager::initialize(KAWA_ASSET_DIR, device);
+  const DeferFn cleanup_assets = AssetManager::destroy;
+
+  ModPackageList packages;
+  std::atomic<bool> ready{false};
+  ModPackageList::scan_and_load(KAWA_TEST_MODS_DIR, packages, ready);
+  ModPackageList::finalize_thread();
+  REQUIRE(ready.load());
+  REQUIRE(AssetManager::load_from_packages(packages) > 0);
+
+  Renderer2D::initialize(device, 384, 448);
+  const DeferFn cleanup_renderer = Renderer2D::destroy;
+  Renderer2D::toggle_playfield(false);
+
+  LangStore lang;
+  SaveStore save;
+  LuaContext ctx(lang, save);
+  ctx.lua().create_named_table("kawa");
+  LuaContext::register_draw_api(ctx);
+
+  static constexpr char draw_script[] = R"lua(
+    kawa.draw_rect({
+      pos = { x = 100, y = 100 },
+      size = { x = 40, y = 20 },
+      color = 0xFF0000FF,
+    })
+    kawa.draw_sprite("kawa_testmod:marisa_p", {
+      pos = { x = 200, y = 200 },
+      scale = 2.0,
+    })
+    kawa.draw_text({
+      text = "バカ",
+      font = "kawa_testmod:IzayoiMonospaced",
+      pos = { x = 10, y = 10 },
+      size = 24,
+      outline_size = 1,
+    })
+  )lua";
+
+  StageViewport vp{};
+
+  Renderer2D::begin_frame(1280, 720, vp);
+  REQUIRE_FALSE(Renderer2D::active_hook_layer().has_value());
+  REQUIRE(ctx.lua().safe_script(draw_script).valid());
+  Renderer2D::end_frame();
+  CHECK(device.draw_index_counts.empty());
+
+  Renderer2D::begin_frame(1280, 720, vp);
+  {
+    RenderHookScope scope(DrawLayer::Ui);
+    REQUIRE(Renderer2D::active_hook_layer() == DrawLayer::Ui);
+    REQUIRE(ctx.lua().safe_script(draw_script).valid());
+  }
+  REQUIRE_FALSE(Renderer2D::active_hook_layer().has_value());
+  Renderer2D::end_frame();
+
+  REQUIRE(device.draw_index_counts.size() == 3);
+  CHECK(device.draw_index_counts[0] == 6);
+  CHECK(device.draw_index_counts[1] == 6);
+  CHECK(device.draw_index_counts[2] == 12);
 }

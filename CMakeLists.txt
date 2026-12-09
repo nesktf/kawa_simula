@@ -56,6 +56,7 @@ set(ENGINE_SOURCES
   "${SRC_DIR}/script/proj_api.cpp"
   "${SRC_DIR}/script/task_api.cpp"
   "${SRC_DIR}/script/stage_api.cpp"
+  "${SRC_DIR}/script/draw_api.cpp"
 )
 
 # entrypoint & windowing sources

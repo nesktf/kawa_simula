@@ -34,6 +34,7 @@ public:
   static void register_projectile_api(LuaContext& ctx);
   static void register_laser_api(LuaContext& ctx);
   static void register_stage_api(LuaContext& ctx);
+  static void register_draw_api(LuaContext& ctx);
 
   static Optional<Vec2f32> parse_vec2(sol::object obj);
   static Optional<Cmplxf32> parse_cmplx(sol::object obj);

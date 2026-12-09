@@ -513,6 +513,7 @@ u32 ScriptContext::init(LangStore& lang, SaveStore& saves, Span<const ModManifes
   LuaContext::register_enemy_api(*_ctx);
   LuaContext::register_projectile_api(*_ctx);
   LuaContext::register_stage_api(*_ctx);
+  LuaContext::register_draw_api(*_ctx);
   api["__ctx"] = static_cast<void*>(_ctx.get()); // for apis that can't access the LuaContext
 
   // set mod specific environments

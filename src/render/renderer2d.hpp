@@ -97,6 +97,21 @@ public:
   static void draw_rect(DrawLayer layer, const RectDrawOpts& opts);
   static void draw_text(DrawLayer layer, FontId font_id, std::string_view utf8,
                         const TextDrawOpts& opts = {});
+
+public:
+  static Optional<DrawLayer> active_hook_layer() noexcept;
+  static void set_hook_layer(Optional<DrawLayer> layer) noexcept;
+};
+
+class RenderHookScope {
+public:
+  RenderHookScope(DrawLayer layer);
+  ~RenderHookScope();
+  KAWA_NO_COPY(RenderHookScope);
+  KAWA_NO_MOVE(RenderHookScope);
+
+private:
+  Optional<DrawLayer> _prev;
 };
 
 } // namespace kawa

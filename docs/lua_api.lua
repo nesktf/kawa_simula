@@ -1852,7 +1852,7 @@ local DrawRectOpts = {}
 local DrawTextOpts = {}
 
 ---immediate mode sprite draw, valid inside render hooks: draw_box, draw_card, spell bg
----@param sprite Sprite | Anim
+---@param sprite Sprite | Anim | string handle or sprite id
 ---@param opts DrawSpriteOpts
 function kawa.draw_sprite(sprite, opts) end
 

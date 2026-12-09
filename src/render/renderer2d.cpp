@@ -217,6 +217,7 @@ public:
   StageViewport viewport{};
   ran::Vec4f32 playfield_clear{0.f, 0.f, 0.f, 1.f};
   ran::Vec4f32 backbuffer_clear{0.08f, 0.08f, 0.1f, 1.f};
+  Optional<DrawLayer> hook_layer{};
   bool render_playfield = true;
 };
 
@@ -321,6 +322,7 @@ void Renderer2D::begin_frame(u32 win_w, u32 win_h, const StageViewport& viewport
   for (auto& layer : self->layers) {
     layer.clear();
   }
+  self->hook_layer.reset();
 }
 
 void Renderer2D::draw_quad(DrawLayer layer, rhi::Texture tex, BlendMode blend,
@@ -561,6 +563,26 @@ void Renderer2D::end_frame() {
 
   flush_layer(DrawLayer::Ui);
   self->device->end_frame();
+}
+
+Optional<DrawLayer> Renderer2D::active_hook_layer() noexcept {
+  kawa_assert(self.has_value(), "Renderer2D uninitialized");
+  return self->hook_layer;
+}
+
+void Renderer2D::set_hook_layer(Optional<DrawLayer> layer) noexcept {
+  kawa_assert(self.has_value(), "Renderer2D uninitialized");
+  self->hook_layer = layer;
+}
+
+RenderHookScope::RenderHookScope(DrawLayer layer) : _prev(Renderer2D::active_hook_layer()) {
+  kawa_assert(self.has_value(), "Renderer2D uninitialized");
+  Renderer2D::set_hook_layer(layer);
+}
+
+RenderHookScope::~RenderHookScope() {
+  kawa_assert(self.has_value(), "Renderer2D uninitialized");
+  Renderer2D::set_hook_layer(_prev);
 }
 
 } // namespace kawa

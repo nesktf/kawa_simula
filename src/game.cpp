@@ -120,7 +120,7 @@ void GameContext::run() {
 
   kawa_info("Ohayou1!1!!!");
 
-  SpriteId sprite = SPRITE_ID_DEFAULT;
+  SpriteId sprite = AssetManager::find_sprite(NamespacedKey::of("kawa_testmod", "cirno_p"));
 #if 0
   chima::Spritesheet sheet("temp/ui.chima");
   AssetManager::load_sprites_from_sheet(sheet);
@@ -154,13 +154,13 @@ Copyright (C) XXXX, Yamashiro Inc.
     text_opts.size = 22;
 
     SpriteDrawOpts sprite_opts{};
-    sprite_opts.pos.y = 92;
+    sprite_opts.pos.y = 492;
     sprite_opts.pos.x = w - 192;
     Renderer2D::begin_frame(w, h, vp);
     Renderer2D::draw_text(DrawLayer::Ui, FONT_ID_DEFAULT, kdos_text, text_opts);
     Renderer2D::draw_sprite(DrawLayer::Ui, sprite, sprite_opts);
     text_opts.pos.y = h - 24;
-    Renderer2D::draw_text(DrawLayer::Ui, FONT_ID_DEFAULT, "PRESS F4 TO ENTER SETUP", text_opts);
+    Renderer2D::draw_text(DrawLayer::Ui, FONT_ID_DEFAULT, "Press F4 To Enter Setup", text_opts);
     Renderer2D::end_frame();
 
     _display.swap_buffers();
