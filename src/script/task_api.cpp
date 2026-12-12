@@ -4,10 +4,118 @@
 
 #include <sol/sol.hpp>
 
+#include <lauxlib.h>
+#include <lua.h>
+
 #include <cmath>
+#include <limits>
 #include <string>
 
 namespace kawa {
+
+namespace {
+
+// TODO: make sure the functions with signature int(lua_State*) don't leak exceptions
+
+template<bool once>
+int on_task_wait(lua_State* L) {
+  auto* ctx = LuaContext::ref_from_lua(L);
+  if (!ctx) {
+    return luaL_error(L, "LuaContext not present in script state");
+  }
+  auto& manager = ctx->tasks();
+  const auto curr = manager.current_task();
+  if (!curr) {
+    return luaL_error(L, "waiting needs a running task");
+  }
+
+  if (!sol::stack::check<LuaEvent>(L, 1)) {
+    return luaL_error(L, "task_wait_for expects an Event");
+  }
+  const auto event = sol::stack::get<LuaEvent>(L, 1);
+
+  Optional<u32> timeout;
+  if (const auto raw = sol::stack::check_get<i64>(L, 2)) {
+    timeout = static_cast<u32>(ran::clamp<i64>(*raw, 0, std::numeric_limits<u32>::max()));
+  }
+
+  const auto push_status = [L](const char* status) {
+    sol::stack::push(L, status);
+    sol::stack::push(L, 0);
+  };
+
+  if (manager.event_canceled(event.handle())) {
+    push_status("canceled");
+    return 2;
+  }
+
+  if (once && manager.event_signal_count(event.handle()) > 0) {
+    push_status("signaled");
+    const auto payload = manager.event_payload(event.handle());
+    for (const auto& val : payload) {
+      sol::stack::push(L, val);
+    }
+    return 2 + static_cast<int>(payload.size());
+  }
+
+  if (timeout && *timeout == 0) {
+    push_status("timeout");
+    return 2;
+  }
+
+  const auto kind = once ? EventWaitKind::WaitOnce : EventWaitKind::WaitFor;
+  manager.set_event_wait(*curr, event.handle(), kind, timeout);
+  return lua_yield(L, 0);
+}
+
+int on_wait_other(lua_State* L) {
+  auto* ctx = LuaContext::ref_from_lua(L);
+  if (!ctx) {
+    return luaL_error(L, "LuaContext not present in script state");
+  }
+  auto& manager = ctx->tasks();
+  const auto curr = manager.current_task();
+  if (!curr) {
+    return luaL_error(L, "waiting needs a running task");
+  }
+
+  if (!sol::stack::check<LuaTask>(L, 1)) {
+    return luaL_error(L, "task_wait_other expects a Task");
+  }
+  const auto other = sol::stack::get<LuaTask>(L, 1);
+
+  const auto finished = manager.task_finished_event(other.handle());
+  if (manager.event_signaled(finished) || manager.event_canceled(finished)) {
+    sol::stack::push(L, 0);
+    return 1;
+  }
+
+  manager.set_event_wait(*curr, finished, EventWaitKind::WaitOther, nullopt);
+  return lua_yield(L, 0);
+}
+
+int on_wait_subtasks(lua_State* L) {
+  auto* ctx = LuaContext::ref_from_lua(L);
+  if (!ctx) {
+    return luaL_error(L, "LuaContext not present in script state");
+  }
+
+  auto& manager = ctx->tasks();
+  const auto curr = manager.current_task();
+  if (!curr) {
+    return luaL_error(L, "waiting needs a running task");
+  }
+
+  if (!manager.has_live_subtasks(*curr)) {
+    sol::stack::push(L, 0);
+    return 1;
+  }
+
+  manager.set_subtasks_wait(*curr);
+  return lua_yield(L, 0);
+}
+
+} // namespace
 
 LuaTask::LuaTask(TaskHandle handle, TaskManager& manager) : _handle(handle), _manager(manager) {
   kawa_assert(handle != TASK_HANDLE_NONE);
@@ -275,67 +383,11 @@ void LuaContext::register_task_api(LuaContext& ctx) {
                      manager.set_stall_wait(*curr);
                    }));
 
-  const auto on_wait_event = [&ctx](bool once) {
-    return [&ctx, once](sol::this_state s, LuaEvent event,
-                        sol::optional<i64> raw_timeout) -> sol::variadic_results {
-      auto& manager = ctx.tasks();
-      const auto curr = manager.current_task();
-      if (!curr) {
-        throw sol::error("yielding must be done from a running task");
-      }
-      Optional<u32> timeout;
-      if (raw_timeout) {
-        timeout = static_cast<u32>(ran::clamp<i64>(*raw_timeout, 0, static_cast<u32>(-1)));
-      }
-
-      sol::variadic_results res;
-      if (manager.event_canceled(event.handle())) {
-        res.emplace_back(s, sol::in_place, "canceled");
-        return res;
-      } else if (once && manager.event_signal_count(event.handle()) > 0) {
-        res = manager.event_payload(event.handle());
-        res.insert(res.begin(), sol::make_object(s, std::string("signaled")));
-      } else if (timeout && *timeout == 0) {
-        res.emplace_back(s, sol::in_place, "timeout");
-      } else {
-        const auto kind = once ? EventWaitKind::WaitOnce : EventWaitKind::WaitFor;
-        manager.set_event_wait(*curr, event.handle(), kind, timeout);
-      }
-      return res;
-    };
-  };
-
-  api.set_function("task_wait_for", sol::yielding(on_wait_event(false)));
-  api.set_function("task_wait_once", sol::yielding(on_wait_event(true)));
-  api.set_function("task_wait_other", sol::yielding([&ctx](LuaTask task) -> u32 {
-                     auto& manager = ctx.tasks();
-                     const auto curr = manager.current_task();
-                     if (!curr) {
-                       throw sol::error("yielding must be done from a running task");
-                     }
-
-                     const auto finished = manager.task_finished_event(task.handle());
-                     if (manager.event_signaled(finished) || manager.event_canceled(finished)) {
-                       return 0;
-                     }
-                     manager.set_event_wait(*curr, finished, EventWaitKind::WaitOther, nullopt);
-                     return 0; // TODO: return waited ticks
-                   }));
-
-  api.set_function("task_wait_subtasks", sol::yielding([&ctx]() -> u32 {
-                     auto& manager = ctx.tasks();
-                     const auto curr = manager.current_task();
-                     if (!curr) {
-                       throw sol::error("yielding must be done from a running task");
-                     }
-
-                     if (!manager.has_live_subtasks(*curr)) {
-                       return 0;
-                     }
-
-                     manager.set_subtasks_wait(*curr);
-                     return 0; // TODO: return waited ticks
-                   }));
+  // all the task_wait_* funcs yield conditionally, so these need to manipulate the stack directly
+  api.set_function("task_wait_for", &on_task_wait<false>);
+  api.set_function("task_wait_once", &on_task_wait<true>);
+  api.set_function("task_wait_other", &on_wait_other);
+  api.set_function("task_wait_subtasks", &on_wait_subtasks);
 }
 
 } // namespace kawa

@@ -490,12 +490,9 @@ void LuaDeleter::operator()(LuaContext* lua) noexcept {
   delete lua;
 }
 
-LuaContext& LuaContext::ref_from_lua(sol::state_view lua) {
+NullRef<LuaContext> LuaContext::ref_from_lua(sol::state_view lua) {
   void* self = lua["kawa"]["__ctx"].get_or<void*>(nullptr);
-  if (!self) { // check just in case a mod tries to remove the pointer
-    throw sol::error("LuaContext is not present in the Lua state");
-  }
-  return *static_cast<LuaContext*>(self);
+  return static_cast<LuaContext*>(self);
 }
 
 u32 ScriptContext::init(LangStore& lang, SaveStore& saves, Span<const ModManifest> mods,

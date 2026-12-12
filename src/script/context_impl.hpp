@@ -38,7 +38,7 @@ public:
   static Optional<Vec2f32> parse_vec2(sol::object obj);
   static Optional<Cmplxf32> parse_cmplx(sol::object obj);
 
-  static LuaContext& ref_from_lua(sol::state_view lua);
+  static NullRef<LuaContext> ref_from_lua(sol::state_view lua);
 
 public:
   LuaContext(LangStore& lang, SaveStore& save);
