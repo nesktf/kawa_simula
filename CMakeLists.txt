@@ -53,6 +53,7 @@ set(ENGINE_SOURCES
   "${SRC_DIR}/stage/entity_manager.cpp"
   "${SRC_DIR}/stage/player_entity.cpp"
   "${SRC_DIR}/stage/stage.cpp"
+  "${SRC_DIR}/stage/task_manager.cpp"
   "${SRC_DIR}/script/context.cpp"
   "${SRC_DIR}/script/boss_api.cpp"
   "${SRC_DIR}/script/enemy_api.cpp"

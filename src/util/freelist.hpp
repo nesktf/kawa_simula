@@ -6,19 +6,19 @@
 
 namespace kawa {
 
-struct FreelistHandle {
-public:
-  static constexpr FreelistHandle null() noexcept { return {}; }
+KAWA_NON_NULL_ENUM_HANDLE(FreelistHandle, FREELIST_HANDLE_NONE, u64, -1);
 
-public:
-  constexpr bool operator==(const FreelistHandle&) const noexcept = default;
+using EntityHandle = FreelistHandle;
+constexpr inline auto ENTITY_HANDLE_NONE = FREELIST_HANDLE_NONE;
+using NullEntityHandle = NullFreelistHandle;
 
-  constexpr bool is_null() const noexcept { return (*this) == null(); }
+constexpr FreelistHandle pack_freelist_handle(u32 idx, u32 gen) {
+  return static_cast<FreelistHandle>(static_cast<u64>(idx) << 32 | static_cast<u64>(gen));
+}
 
-public:
-  u32 index = 0xFFFFFFFF;
-  u32 generation = 0;
-};
+constexpr std::pair<u32, u32> unpack_freelist_handle(FreelistHandle h) {
+  return {static_cast<u32>(h), static_cast<u32>((h & 0xFFFFFFFF00000000) >> 32)};
+}
 
 template<typename T>
 class Freelist {
@@ -115,33 +115,36 @@ public:
     new (reinterpret_cast<T*>(slot.storage)) T(std::forward<Args>(args)...);
     ++_count;
 
-    return FreelistHandle{slot_idx, slot.generation};
+    return pack_freelist_handle(slot_idx, slot.generation);
   }
 
   FreelistHandle insert(T&& value) { return emplace(std::move(value)); }
 
   bool has(FreelistHandle handle) const noexcept {
-    if (handle.index >= _slots.size()) {
+    const auto [idx, gen] = unpack_freelist_handle(handle);
+    if (idx >= _slots.size()) {
       return false;
     }
-    const auto& slot = _slots[handle.index];
-    return slot.occupied && slot.generation == handle.generation;
+    const auto& slot = _slots[idx];
+    return slot.occupied && slot.generation == gen;
   }
 
   NullRef<T> get(FreelistHandle handle) noexcept {
-    if (!has(handle)) {
+    const auto [idx, gen] = unpack_freelist_handle(handle);
+    if (idx >= _slots.size()) {
       return nullptr;
     }
-    auto& slot = _slots[handle.index];
-    return &_get_clean(slot);
+    auto& slot = _slots[index];
+    return (slot.occuppied && slot.generation == gen) ? &_get_clean(slot) : nullptr;
   }
 
   NullRef<const T> get(FreelistHandle handle) const noexcept {
-    if (!has(handle)) {
+    const auto [idx, gen] = unpack_freelist_handle(handle);
+    if (idx >= _slots.size()) {
       return nullptr;
     }
-    const auto& slot = _slots[handle.index];
-    return &_get_clean(slot);
+    auto& slot = _slots[index];
+    return (slot.occuppied && slot.generation == gen) ? &_get_clean(slot) : nullptr;
   }
 
   bool remove(FreelistHandle handle) noexcept {
@@ -149,8 +152,8 @@ public:
       return false;
     }
 
-    const u32 slot_idx = handle.index;
-    auto& slot = _slots[slot_idx];
+    const auto [idx, _] = unpack_freelist_handle(handle);
+    auto& slot = _slots[idx];
 
     std::destroy_at(&_get_clean(slot));
     slot.occupied = false;
@@ -160,28 +163,36 @@ public:
     }
 
     slot.next = _free_head;
-    _free_head = slot_idx;
+    _free_head = idx;
     --_count;
 
     return true;
   }
 
-  template<typename F>
-  void for_each(F&& f) {
+  template<typename Fn>
+  void for_each(Fn&& f) {
     for (u32 i = 0; i < _slots.size(); ++i) {
       auto& slot = _slots[i];
       if (slot.occupied) {
-        f(_get_clean(slot), FreelistHandle{i, slot.generation});
+        if constexpr (std::is_invocable_v<Fn, decltype(_get_clean(slot)), FreelistHandle>) {
+          f(_get_clean(slot), pack_freelist_handle(i, slot.generation));
+        } else {
+          f(_get_clean(slot));
+        }
       }
     }
   }
 
-  template<typename F>
-  void for_each(F&& f) const {
+  template<typename Fn>
+  void for_each(Fn&& f) const {
     for (u32 i = 0; i < _slots.size(); ++i) {
       auto& slot = _slots[i];
       if (slot.occupied) {
-        f(_get_clean(slot), FreelistHandle{i, slot.generation});
+        if constexpr (std::is_invocable_v<Fn, decltype(_get_clean(slot)), FreelistHandle>) {
+          f(_get_clean(slot), pack_freelist_handle(i, slot.generation));
+        } else {
+          f(_get_clean(slot));
+        }
       }
     }
   }
@@ -211,12 +222,14 @@ public:
 public:
   T& operator[](FreelistHandle handle) {
     kawa_assert(has(handle));
-    return _get_clean(_slots[handle.index]);
+    const auto [idx, _] = unpack_freelist_handle(handle);
+    return _get_clean(_slots[idx]);
   }
 
   const T& operator[](FreelistHandle handle) const {
     kawa_assert(has(handle));
-    return _get_clean(_slots[handle.index]);
+    const auto [idx, _] = unpack_freelist_handle(handle);
+    return _get_clean(_slots[idx]);
   }
 
 private:

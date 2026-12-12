@@ -1,19 +1,25 @@
 #pragma once
 
-#include "stage/entity_manager.hpp"
+#include "core.hpp"
 
 namespace kawa {
 
+class TaskManager;
+class ScriptContext;
+
 class Stage {
 public:
-  Stage(PlayerId player_id);
+  Stage(TaskManager& manager, ScriptContext& script);
+
+  KAWA_NO_COPY(Stage);
+  KAWA_NO_MOVE(Stage);
 
 public:
   void update();
 
 private:
-  PlayerEntity _player;
-  EntityManager _entities;
+  Ref<TaskManager> _tasks;
+  Ref<ScriptContext> _script;
 };
 
 } // namespace kawa

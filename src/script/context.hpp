@@ -61,6 +61,8 @@ using UnqLuaContext = Unq<LuaContext, LuaDeleter>;
 class LangStore;
 class SaveStore;
 class ModManifest;
+class TaskManager;
+class Stage;
 
 class ScriptContext {
 public:
@@ -69,6 +71,9 @@ public:
 public:
   u32 init(LangStore& lang, SaveStore& saves, Span<const ModManifest> mods, Vec<ModId>& errored);
   void reset();
+  void on_stage_load(Stage& stage);
+  sol::state_view lua() const;
+  TaskManager& tasks();
 
 private:
   UnqLuaContext _ctx;

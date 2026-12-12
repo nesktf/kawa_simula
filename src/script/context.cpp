@@ -477,6 +477,7 @@ LuaContext::LuaContext(LangStore& lang, SaveStore& save) :
     _lua(), _lang(lang), _save(save), _envs(), _rng(), _player(), _stage() {
   _lua.open_libraries(sol::lib::base, sol::lib::table, sol::lib::string, sol::lib::math,
                       sol::lib::coroutine, sol::lib::bit32, sol::lib::package);
+  _tasks.init(_lua.lua_state());
 }
 
 void LuaContext::init_stage(PlayerEntity& player, Stage& stage, u64 rng_seed) {
@@ -552,6 +553,23 @@ u32 ScriptContext::init(LangStore& lang, SaveStore& saves, Span<const ModManifes
 
 void ScriptContext::reset() {
   _ctx.reset();
+}
+
+void ScriptContext::on_stage_load(Stage& stage) {
+  KAWA_UNUSED(stage);
+  kawa_assert(_ctx);
+  // make sure to clear the previous stage tasks
+  _ctx->tasks().clear();
+}
+
+TaskManager& ScriptContext::tasks() {
+  kawa_assert(_ctx);
+  return _ctx->tasks();
+}
+
+sol::state_view ScriptContext::lua() const {
+  kawa_assert(_ctx);
+  return _ctx->lua();
 }
 
 } // namespace kawa

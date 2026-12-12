@@ -1,11 +1,13 @@
 #include "stage/stage.hpp"
 
+#include "stage/task_manager.hpp"
+
 namespace kawa {
 
-Stage::Stage(PlayerId player_id) : _player(player_id), _entities() {}
+Stage::Stage(TaskManager& tasks, ScriptContext& script) : _tasks(tasks), _script(script) {}
 
 void Stage::update() {
-  _entities.update(_player);
+  _tasks->tick();
 }
 
 } // namespace kawa
