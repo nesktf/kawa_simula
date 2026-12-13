@@ -1,6 +1,7 @@
 #include "stage/task_manager.hpp"
 
 #include "script/context.hpp"
+#include "stage/entities.hpp"
 #include "util/logger.hpp"
 
 #include <sol/sol.hpp>
@@ -44,7 +45,7 @@ struct TaskData {
   Vec<TaskHandle> children{};
   Vec<sol::protected_function> defers{};
   sol::variadic_results wake_payload{};
-  NullEntityHandle bound_entity{};
+  Optional<EntityHandle> bound_entity{};
   NullTaskHandle parent{};
   NullEventHandle wait_event{};
   TaskStatus status = TaskStatus::Suspended;
@@ -152,11 +153,11 @@ public:
   u64 tick_count() const noexcept { return _ticks; }
 
 public:
-  TaskHandle spawn_immediate(sol::protected_function func, sol::variadic_args args,
+  TaskHandle spawn_immediate(sol::protected_function func, sol::variadic_results args,
                              NullTaskHandle parent);
-  TaskHandle spawn_delayed(sol::protected_function func, sol::variadic_args args,
+  TaskHandle spawn_delayed(sol::protected_function func, sol::variadic_results args,
                            NullTaskHandle parent, u64 delay_ticks);
-  TaskHandle spawn_on_event(sol::protected_function func, sol::variadic_args args,
+  TaskHandle spawn_on_event(sol::protected_function func, sol::variadic_results args,
                             EventHandle event, EventWaitKind kind, NullTaskHandle parent);
 
   void set_delay_wait(TaskHandle handle, u64 ticks);
@@ -169,7 +170,7 @@ public:
   void cancel_event(EventHandle handle);
   void signal_event(EventHandle handle, sol::variadic_results payload);
   void cancel_task(TaskHandle handle);
-  void cancel_bound_tasks(EntityHandle entity);
+  void cancel_bound_tasks(const EntityHandle& entity);
   void clear();
   void tick();
 
@@ -181,7 +182,7 @@ private:
                         const sol::variadic_results& payload = {});
   void _maybe_wake_subtask_parent(TaskHandle child);
   void _run_lua(TaskHandle handle, int nargs);
-  TaskHandle _create_task(sol::protected_function func, sol::variadic_args args,
+  TaskHandle _create_task(sol::protected_function func, const sol::variadic_results& args,
                           NullTaskHandle parent);
   void _start_task(TaskHandle handle);
   void _resume_task(TaskHandle handle);
@@ -293,7 +294,8 @@ void TaskScheduler::_run_lua(TaskHandle handle, int nargs) {
     return;
   }
 
-  auto error = sol::stack::get<sol::object>(task.runner.thread_state(), -1);
+  lua_State* error_thread = task.runner.thread_state();
+  auto error = sol::stack::get<sol::object>(error_thread, -1);
   const auto message =
     error.is<std::string>() ? error.as<std::string>() : std::string("unknown error");
 
@@ -306,14 +308,17 @@ void TaskScheduler::_run_lua(TaskHandle handle, int nargs) {
   _finish_task(handle, true);
 }
 
-TaskHandle TaskScheduler::_create_task(sol::protected_function func, sol::variadic_args args,
-                                       NullTaskHandle parent) {
+TaskHandle TaskScheduler::_create_task(sol::protected_function func,
+                                       const sol::variadic_results& args, NullTaskHandle parent) {
   auto runner = sol::thread::create(_lua);
   lua_State* thread = runner.thread_state();
 
   kawa_assert(lua_checkstack(thread, static_cast<int>(args.size()) + 1));
   func.push(thread);
-  const int nargs = args.push(thread);
+  const int nargs = static_cast<int>(args.size());
+  for (const auto& arg : args) {
+    sol::stack::push(thread, arg);
+  }
 
   const auto handle = static_cast<TaskHandle>(_tasks.size());
   auto& task = _tasks.emplace_back(std::move(runner), nargs, create_event());
@@ -465,14 +470,14 @@ void TaskScheduler::_finish_task(TaskHandle handle, bool canceled) {
   _maybe_wake_subtask_parent(handle);
 }
 
-TaskHandle TaskScheduler::spawn_immediate(sol::protected_function func, sol::variadic_args args,
+TaskHandle TaskScheduler::spawn_immediate(sol::protected_function func, sol::variadic_results args,
                                           NullTaskHandle parent) {
   const auto handle = _create_task(func, args, parent);
   _start_task(handle);
   return handle;
 }
 
-TaskHandle TaskScheduler::spawn_delayed(sol::protected_function func, sol::variadic_args args,
+TaskHandle TaskScheduler::spawn_delayed(sol::protected_function func, sol::variadic_results args,
                                         NullTaskHandle parent, u64 delay_ticks) {
   const auto handle = _create_task(func, args, parent);
   auto& task = task_at(handle);
@@ -483,7 +488,7 @@ TaskHandle TaskScheduler::spawn_delayed(sol::protected_function func, sol::varia
   return handle;
 }
 
-TaskHandle TaskScheduler::spawn_on_event(sol::protected_function func, sol::variadic_args args,
+TaskHandle TaskScheduler::spawn_on_event(sol::protected_function func, sol::variadic_results args,
                                          EventHandle event, EventWaitKind kind,
                                          NullTaskHandle parent) {
   const auto handle = _create_task(func, args, parent);
@@ -688,11 +693,11 @@ void TaskScheduler::cancel_task(TaskHandle handle) {
   }
 }
 
-void TaskScheduler::cancel_bound_tasks(EntityHandle entity) {
+void TaskScheduler::cancel_bound_tasks(const EntityHandle& entity) {
   Vec<TaskHandle> cancel;
   for (size_t i = 0; i < _tasks.size(); ++i) {
     const auto& task = _tasks[i];
-    if (task.status != TaskStatus::Dead && task.bound_entity == entity) {
+    if (task.status != TaskStatus::Dead && task.bound_entity && *task.bound_entity == entity) {
       cancel.push_back(static_cast<TaskHandle>(i));
     }
   }
@@ -802,8 +807,16 @@ EventHandle TaskManager::create_event() {
 }
 
 void TaskManager::signal_event(EventHandle handle, const sol::variadic_args& args) {
+  signal_event(handle, copy_args(args));
+}
+
+void TaskManager::signal_event(EventHandle handle) {
+  signal_event(handle, sol::variadic_results{});
+}
+
+void TaskManager::signal_event(EventHandle handle, const sol::variadic_results& args) {
   kawa_assert(_scheduler, "TaskManager uninitialized");
-  _scheduler->signal_event(handle, copy_args(args));
+  _scheduler->signal_event(handle, args);
 }
 
 bool TaskManager::signal_event_once(EventHandle handle, const sol::variadic_args& args) {
@@ -844,6 +857,11 @@ sol::variadic_results TaskManager::event_payload(EventHandle handle) const {
 
 TaskHandle TaskManager::spawn_immediate(const sol::protected_function& func,
                                         const sol::variadic_args& args, NullTaskHandle parent) {
+  return spawn_immediate(func, copy_args(args), parent);
+}
+
+TaskHandle TaskManager::spawn_immediate(const sol::protected_function& func,
+                                        const sol::variadic_results& args, NullTaskHandle parent) {
   kawa_assert(_scheduler, "TaskManager uninitialized");
   return _scheduler->spawn_immediate(func, args, parent);
 }
@@ -851,12 +869,24 @@ TaskHandle TaskManager::spawn_immediate(const sol::protected_function& func,
 TaskHandle TaskManager::spawn_delayed(const sol::protected_function& func,
                                       const sol::variadic_args& args, u64 delay_ticks,
                                       NullTaskHandle parent) {
+  return spawn_delayed(func, copy_args(args), delay_ticks, parent);
+}
+
+TaskHandle TaskManager::spawn_delayed(const sol::protected_function& func,
+                                      const sol::variadic_results& args, u64 delay_ticks,
+                                      NullTaskHandle parent) {
   kawa_assert(_scheduler, "TaskManager uninitialized");
   return _scheduler->spawn_delayed(func, args, parent, delay_ticks);
 }
 
 TaskHandle TaskManager::spawn_on_event(const sol::protected_function& func,
                                        const sol::variadic_args& args, EventHandle event,
+                                       EventWaitKind kind, NullTaskHandle parent) {
+  return spawn_on_event(func, copy_args(args), event, kind, parent);
+}
+
+TaskHandle TaskManager::spawn_on_event(const sol::protected_function& func,
+                                       const sol::variadic_results& args, EventHandle event,
                                        EventWaitKind kind, NullTaskHandle parent) {
   kawa_assert(_scheduler, "TaskManager uninitialized");
   return _scheduler->spawn_on_event(func, args, event, kind, parent);
@@ -901,14 +931,16 @@ void TaskManager::add_defer(TaskHandle handle, const sol::protected_function& fu
   task.defers.push_back(func);
 }
 
-void TaskManager::bind_entity(TaskHandle handle, EntityHandle entity) {
+void TaskManager::bind_entity(TaskHandle handle, const EntityHandle& entity) {
   kawa_assert(_scheduler, "TaskManager uninitialized");
   auto& task = _scheduler->task_at(handle);
-  kawa_assert(task.status != TaskStatus::Dead);
+  if (task.status == TaskStatus::Dead) {
+    return;
+  }
   task.bound_entity = entity;
 }
 
-void TaskManager::cancel_bound_tasks(EntityHandle entity) {
+void TaskManager::cancel_bound_tasks(const EntityHandle& entity) {
   kawa_assert(_scheduler, "TaskManager uninitialized");
   _scheduler->cancel_bound_tasks(entity);
 }

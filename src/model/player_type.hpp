@@ -6,6 +6,17 @@
 
 namespace kawa {
 
+struct PlayerStats {
+  f32 speed = 4.5f;
+  f32 focus_speed = 2.0f;
+  f32 hitbox = 2.5f;
+  f32 graze_radius = 24.f;
+  f32 pickup_radius = 32.f;
+  f32 poc_line = -80.f;
+  u32 deathbomb_ticks = 8;
+  f32 max_power = 4.0f;
+};
+
 class PlayerType {
 private:
   struct create_t {};
@@ -17,17 +28,6 @@ public:
   using table_type = RegistryTable<PlayerType>;
 
 public:
-  struct Stats {
-    f32 speed = 4.5f;
-    f32 focus_speed = 2.0f;
-    f32 hitbox = 2.5f;
-    f32 graze_radius = 24.f;
-    f32 pickup_radius = 32.f;
-    f32 poc_line = -80.f;
-    u32 deathbomb_ticks = 8;
-    f32 max_power = 4.0f;
-  };
-
   struct Anims {
     Anims(SpriteOrAnim idle_) : idle(idle_) {}
 
@@ -63,7 +63,7 @@ public:
 
   public:
     Optional<LangKey> desc_key;
-    Optional<Stats> stats_override;
+    Optional<PlayerStats> stats_override;
     Optional<LuaFuncRef> setup_task;
     NullSpriteOrAnim bomb_portrait;
     u32 bomb_duration = 180;
@@ -107,7 +107,7 @@ private:
 public:
   Optional<LangKey> desc_key;
   Anims anims;
-  Stats stats;
+  PlayerStats stats;
 };
 
 } // namespace kawa

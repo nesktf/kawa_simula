@@ -1,6 +1,6 @@
 #pragma once
 
-#include "util/freelist.hpp"
+#include "core.hpp"
 
 #include <sol/forward.hpp>
 
@@ -9,6 +9,7 @@ namespace kawa {
 KAWA_NON_NULL_ENUM_HANDLE(TaskHandle, TASK_HANDLE_NONE, u32, -1);
 KAWA_NON_NULL_ENUM_HANDLE(EventHandle, EVENT_HANDLE_NONE, u32, -1);
 
+class EntityHandle;
 class ScriptContext;
 
 enum class TaskStatus : u8 {
@@ -53,6 +54,8 @@ public:
   EventHandle create_event();
 
   void signal_event(EventHandle handle, const sol::variadic_args& args);
+  void signal_event(EventHandle handle);
+  void signal_event(EventHandle handle, const sol::variadic_results& args);
   bool signal_event_once(EventHandle handle, const sol::variadic_args& args);
   void cancel_event(EventHandle handle);
 
@@ -64,11 +67,17 @@ public:
 public:
   TaskHandle spawn_immediate(const sol::protected_function& func, const sol::variadic_args& args,
                              NullTaskHandle parent = {});
+  TaskHandle spawn_immediate(const sol::protected_function& func,
+                             const sol::variadic_results& args, NullTaskHandle parent = {});
 
   TaskHandle spawn_delayed(const sol::protected_function& func, const sol::variadic_args& args,
                            u64 delay_ticks, NullTaskHandle parent = {});
+  TaskHandle spawn_delayed(const sol::protected_function& func, const sol::variadic_results& args,
+                           u64 delay_ticks, NullTaskHandle parent = {});
 
   TaskHandle spawn_on_event(const sol::protected_function& func, const sol::variadic_args& args,
+                            EventHandle event, EventWaitKind kind, NullTaskHandle parent = {});
+  TaskHandle spawn_on_event(const sol::protected_function& func, const sol::variadic_results& args,
                             EventHandle event, EventWaitKind kind, NullTaskHandle parent = {});
 
   bool task_alive(TaskHandle handle) const;
@@ -81,8 +90,8 @@ public:
 
   void add_defer(TaskHandle handle, const sol::protected_function& func);
 
-  void bind_entity(TaskHandle handle, EntityHandle entity);
-  void cancel_bound_tasks(EntityHandle entity);
+  void bind_entity(TaskHandle handle, const EntityHandle& entity);
+  void cancel_bound_tasks(const EntityHandle& entity);
 
   NullTaskHandle current_task() const;
 
