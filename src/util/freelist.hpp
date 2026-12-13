@@ -8,10 +8,6 @@ namespace kawa {
 
 KAWA_NON_NULL_ENUM_HANDLE(FreelistHandle, FREELIST_HANDLE_NONE, u64, -1);
 
-using EntityHandle = FreelistHandle;
-constexpr inline auto ENTITY_HANDLE_NONE = FREELIST_HANDLE_NONE;
-using NullEntityHandle = NullFreelistHandle;
-
 constexpr FreelistHandle pack_freelist_handle(u32 idx, u32 gen) {
   return static_cast<FreelistHandle>(static_cast<u64>(idx) << 32 | static_cast<u64>(gen));
 }

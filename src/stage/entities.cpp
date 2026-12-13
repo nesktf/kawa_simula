@@ -6,9 +6,7 @@
 
 namespace kawa {
 
-namespace {
-
-bool point_in_hitbox(const Vec2f32& center, const Vec2f32& point, const Vec2f32& radius) {
+bool Hitbox::point_in_hitbox(const Vec2f32& center, const Vec2f32& point, const Vec2f32& radius) {
   if (radius.x <= 0.f || radius.y <= 0.f) {
     return false;
   }
@@ -16,8 +14,6 @@ bool point_in_hitbox(const Vec2f32& center, const Vec2f32& point, const Vec2f32&
   const f32 dy = point.y - center.y;
   return (dx * dx) / (radius.x * radius.x) + (dy * dy) / (radius.y * radius.y) <= 1.f;
 }
-
-} // namespace
 
 void AnimState::advance(SpriteOrAnim sprite, u32 ticks) {
   if (!sprite.is_anim()) {

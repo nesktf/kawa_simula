@@ -110,6 +110,8 @@ struct AnimState {
 };
 
 struct Hitbox {
+  static bool point_in_hitbox(const Vec2f32& center, const Vec2f32& point, const Vec2f32& radius);
+
   bool contains(const Vec2f32& center, const Vec2f32& point) const;
 
   bool is_degenerate() const noexcept { return radius.x <= 0.f || radius.y <= 0.f; }
@@ -146,7 +148,7 @@ public:
   MovementState movement{};
   SpriteOrAnim sprite{};
   AnimState anim{};
-  f32 hp = 1.f;
+  f32 hp = 10.f;
   f32 max_hp = 1.f;
   f32 shot_hitbox = 8.f;
   f32 hurt_hitbox = 8.f;
@@ -194,6 +196,24 @@ public:
     }
     return *this;
   }
+
+  bool uses_manual_angle() const noexcept { return flags & FLAG_MANUAL_ANGLE; }
+
+  bool can_clear() const noexcept { return !(flags & FLAG_NO_CLEAR); }
+
+  bool can_graze() const noexcept { return !(flags & FLAG_NO_GRAZE); }
+
+  bool has_collision() const noexcept { return !(flags & FLAG_NO_COLLISION); }
+
+  bool should_auto_remove() const noexcept { return !(flags & FLAG_NO_AUTO_REMOVE); }
+
+  bool is_indestructible() const noexcept { return flags & FLAG_INDESTRUCTIBLE; }
+
+  bool has_spawn_effect() const noexcept { return !(flags & FLAG_NO_SPAWN_EFFECT); }
+
+  bool has_clear_effect() const noexcept { return !(flags & FLAG_NO_CLEAR_EFFECT); }
+
+  bool has_clear_bonus() const noexcept { return !(flags & FLAG_NO_CLEAR_BONUS); }
 
 public:
   EventHandle killed_event() const noexcept { return _killed; }

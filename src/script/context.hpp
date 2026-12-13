@@ -63,6 +63,8 @@ class SaveStore;
 class ModManifest;
 class TaskManager;
 class Stage;
+struct InputState;
+class EntityHandle;
 
 class ScriptContext {
 public:
@@ -71,7 +73,10 @@ public:
 public:
   u32 init(LangStore& lang, SaveStore& saves, Span<const ModManifest> mods, Vec<ModId>& errored);
   void reset();
-  void on_stage_load(Stage& stage);
+  void on_stage_load(Stage& stage, u64 seed);
+  void on_stage_unload(Stage& stage);
+  void on_player_tick(Stage& stage, const InputState& input);
+  void on_item_collect(Stage& stage, const EntityHandle& item, f32 value);
   sol::state_view lua() const;
   TaskManager& tasks();
 

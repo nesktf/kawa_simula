@@ -20,7 +20,7 @@ enum class InputAction : u8 {
 
 constexpr size_t INPUT_ACTION_COUNT = static_cast<size_t>(InputAction::Skip) + 1;
 
-class InputManager {
+struct InputState {
 public:
   struct ButtonState {
     bool down = false;
@@ -28,25 +28,25 @@ public:
     bool just_released = false;
   };
 
-  struct InputState {
-  public:
-    bool down(InputAction action) const noexcept {
-      return actions[static_cast<size_t>(action)].down;
-    }
+public:
+  bool down(InputAction action) const noexcept {
+    return actions[static_cast<size_t>(action)].down;
+  }
 
-    bool just_pressed(InputAction action) const noexcept {
-      return actions[static_cast<size_t>(action)].just_pressed;
-    }
+  bool just_pressed(InputAction action) const noexcept {
+    return actions[static_cast<size_t>(action)].just_pressed;
+  }
 
-    bool just_released(InputAction action) const noexcept {
-      return actions[static_cast<size_t>(action)].just_released;
-    }
+  bool just_released(InputAction action) const noexcept {
+    return actions[static_cast<size_t>(action)].just_released;
+  }
 
-  public:
-    Array<ButtonState, INPUT_ACTION_COUNT> actions{};
-    Vec2f32 move{};
-  };
+public:
+  Array<ButtonState, INPUT_ACTION_COUNT> actions{};
+  Vec2f32 move{};
+};
 
+class InputManager {
 public:
   InputManager();
 
