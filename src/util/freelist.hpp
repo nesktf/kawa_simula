@@ -17,7 +17,7 @@ constexpr FreelistHandle pack_freelist_handle(u32 idx, u32 gen) {
 }
 
 constexpr std::pair<u32, u32> unpack_freelist_handle(FreelistHandle h) {
-  return {static_cast<u32>(h), static_cast<u32>((h & 0xFFFFFFFF00000000) >> 32)};
+  return {static_cast<u32>((h & 0xFFFFFFFF00000000) >> 32), static_cast<u32>(h)};
 }
 
 template<typename T>
@@ -134,8 +134,8 @@ public:
     if (idx >= _slots.size()) {
       return nullptr;
     }
-    auto& slot = _slots[index];
-    return (slot.occuppied && slot.generation == gen) ? &_get_clean(slot) : nullptr;
+    auto& slot = _slots[idx];
+    return (slot.occupied && slot.generation == gen) ? &_get_clean(slot) : nullptr;
   }
 
   NullRef<const T> get(FreelistHandle handle) const noexcept {
@@ -143,8 +143,8 @@ public:
     if (idx >= _slots.size()) {
       return nullptr;
     }
-    auto& slot = _slots[index];
-    return (slot.occuppied && slot.generation == gen) ? &_get_clean(slot) : nullptr;
+    auto& slot = _slots[idx];
+    return (slot.occupied && slot.generation == gen) ? &_get_clean(slot) : nullptr;
   }
 
   bool remove(FreelistHandle handle) noexcept {

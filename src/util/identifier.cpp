@@ -182,6 +182,10 @@ Optional<LangKey> LangKey::resolve(const ModId& id, std::string_view val_str) {
   return parse(combined);
 }
 
+ModId NamespacedKey::mod_id() const noexcept {
+  return ModId::of(key_namespace());
+}
+
 ModId LangKeyView::mod_id() const noexcept {
   return ModId::of(key_namespace());
 }
