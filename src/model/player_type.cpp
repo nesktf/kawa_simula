@@ -2,6 +2,8 @@
 
 #include "util/logger.hpp"
 
+#include <sol/sol.hpp>
+
 namespace kawa {
 
 PlayerType::ShotType::ShotType(std::string_view id, LangKeyView name_key,
@@ -42,6 +44,14 @@ auto PlayerType::add_shot(std::string_view id, LangKeyView name_key, LangKeyView
   }
   kawa_info("Shot type '{}' registered for player '{}'", id, _key.as_view());
   return {in_place, *ref};
+}
+
+sol::protected_function PlayerType::ShotType::shot_task() const noexcept {
+  return _shot_task.func();
+}
+
+sol::protected_function PlayerType::ShotType::bomb_task() const noexcept {
+  return _bomb_task.func();
 }
 
 } // namespace kawa

@@ -27,7 +27,20 @@ Optional<Self> self;
 
 void EntityRegistry::initialize() {
   self.emplace();
-  // TODO: add default entities here
+
+  const auto add_default_item = [](std::string_view name) {
+    auto entry = ItemType::register_entry(self->items, NamespacedKey::of("kawa", name),
+                                          SpriteOrAnim::of_sprite(SPRITE_ID_DEFAULT));
+    if (!entry) {
+      kawa_panic("Failed to initialize default item");
+    }
+    (**entry).auto_collect = true;
+    (**entry).hitbox = .6f;
+  };
+
+  // cancel/point items are used by the projectile clearing path.
+  add_default_item("cancel");
+  add_default_item("point");
 }
 
 void EntityRegistry::destroy() {
@@ -47,7 +60,6 @@ void EntityRegistry::clear() {
   self->bosses.clear();
   self->enemies.clear();
   self->players.clear();
-  // TODO: add default entities here
 }
 
 auto EntityRegistry::register_player(const NamespacedKey& key, LangKeyView name_key,

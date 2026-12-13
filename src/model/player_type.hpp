@@ -50,6 +50,10 @@ public:
 
     LangKeyView spell_name_key() const noexcept { return _spell_name_key; }
 
+    sol::protected_function shot_task() const noexcept;
+
+    sol::protected_function bomb_task() const noexcept;
+
   private:
     std::string _id;
     LangKey _name_key;       // name used in the shot selection
