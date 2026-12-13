@@ -2,6 +2,7 @@
 
 #include <GLFW/glfw3.h>
 
+#include <cmath>
 #include <cstdio>
 
 namespace kawa {
@@ -12,169 +13,169 @@ void* Display::proc_address_func() {
 
 namespace {
 
-InputKey map_key(int key) {
+Optional<InputKey> map_key(int key) {
   switch (key) {
     case GLFW_KEY_0:
-      return InputKey::KEY_0;
+      return InputKey::N0;
     case GLFW_KEY_1:
-      return InputKey::KEY_1;
+      return InputKey::N1;
     case GLFW_KEY_2:
-      return InputKey::KEY_2;
+      return InputKey::N2;
     case GLFW_KEY_3:
-      return InputKey::KEY_3;
+      return InputKey::N3;
     case GLFW_KEY_4:
-      return InputKey::KEY_4;
+      return InputKey::N4;
     case GLFW_KEY_5:
-      return InputKey::KEY_5;
+      return InputKey::N5;
     case GLFW_KEY_6:
-      return InputKey::KEY_6;
+      return InputKey::N6;
     case GLFW_KEY_7:
-      return InputKey::KEY_7;
+      return InputKey::N7;
     case GLFW_KEY_8:
-      return InputKey::KEY_8;
+      return InputKey::N8;
     case GLFW_KEY_9:
-      return InputKey::KEY_9;
+      return InputKey::N9;
     case GLFW_KEY_A:
-      return InputKey::KEY_A;
+      return InputKey::A;
     case GLFW_KEY_B:
-      return InputKey::KEY_B;
+      return InputKey::B;
     case GLFW_KEY_C:
-      return InputKey::KEY_C;
+      return InputKey::C;
     case GLFW_KEY_D:
-      return InputKey::KEY_D;
+      return InputKey::D;
     case GLFW_KEY_E:
-      return InputKey::KEY_E;
+      return InputKey::E;
     case GLFW_KEY_F:
-      return InputKey::KEY_F;
+      return InputKey::F;
     case GLFW_KEY_G:
-      return InputKey::KEY_G;
+      return InputKey::G;
     case GLFW_KEY_H:
-      return InputKey::KEY_H;
+      return InputKey::H;
     case GLFW_KEY_I:
-      return InputKey::KEY_I;
+      return InputKey::I;
     case GLFW_KEY_J:
-      return InputKey::KEY_J;
+      return InputKey::J;
     case GLFW_KEY_K:
-      return InputKey::KEY_K;
+      return InputKey::K;
     case GLFW_KEY_L:
-      return InputKey::KEY_L;
+      return InputKey::L;
     case GLFW_KEY_M:
-      return InputKey::KEY_M;
+      return InputKey::M;
     case GLFW_KEY_N:
-      return InputKey::KEY_N;
+      return InputKey::N;
     case GLFW_KEY_O:
-      return InputKey::KEY_O;
+      return InputKey::O;
     case GLFW_KEY_P:
-      return InputKey::KEY_P;
+      return InputKey::P;
     case GLFW_KEY_Q:
-      return InputKey::KEY_Q;
+      return InputKey::Q;
     case GLFW_KEY_R:
-      return InputKey::KEY_R;
+      return InputKey::R;
     case GLFW_KEY_S:
-      return InputKey::KEY_S;
+      return InputKey::S;
     case GLFW_KEY_T:
-      return InputKey::KEY_T;
+      return InputKey::T;
     case GLFW_KEY_U:
-      return InputKey::KEY_U;
+      return InputKey::U;
     case GLFW_KEY_V:
-      return InputKey::KEY_V;
+      return InputKey::V;
     case GLFW_KEY_W:
-      return InputKey::KEY_W;
+      return InputKey::W;
     case GLFW_KEY_X:
-      return InputKey::KEY_X;
+      return InputKey::X;
     case GLFW_KEY_Y:
-      return InputKey::KEY_Y;
+      return InputKey::Y;
     case GLFW_KEY_Z:
-      return InputKey::KEY_Z;
+      return InputKey::Z;
     case GLFW_KEY_ESCAPE:
-      return InputKey::KEY_ESCAPE;
+      return InputKey::Escape;
     case GLFW_KEY_ENTER:
-      return InputKey::KEY_RETURN;
+      return InputKey::Return;
     case GLFW_KEY_BACKSPACE:
-      return InputKey::KEY_BACK;
+      return InputKey::Back;
     case GLFW_KEY_TAB:
-      return InputKey::KEY_TAB;
+      return InputKey::Tab;
     case GLFW_KEY_SPACE:
-      return InputKey::KEY_SPACE;
+      return InputKey::Space;
     case GLFW_KEY_MINUS:
-      return InputKey::KEY_MINUS;
+      return InputKey::Minus;
     case GLFW_KEY_EQUAL:
-      return InputKey::KEY_EQUALS;
+      return InputKey::Equals;
     case GLFW_KEY_LEFT_BRACKET:
-      return InputKey::KEY_LBRACKET;
+      return InputKey::LBracket;
     case GLFW_KEY_RIGHT_BRACKET:
-      return InputKey::KEY_RBRACKET;
+      return InputKey::RBracket;
     case GLFW_KEY_BACKSLASH:
-      return InputKey::KEY_BACKSLASH;
+      return InputKey::Backslash;
     case GLFW_KEY_SEMICOLON:
-      return InputKey::KEY_SEMICOLON;
+      return InputKey::Semicolon;
     case GLFW_KEY_APOSTROPHE:
-      return InputKey::KEY_APOSTROPHE;
+      return InputKey::Apostrophe;
     case GLFW_KEY_GRAVE_ACCENT:
-      return InputKey::KEY_GRAVE;
+      return InputKey::Grave;
     case GLFW_KEY_COMMA:
-      return InputKey::KEY_COMMA;
+      return InputKey::Comma;
     case GLFW_KEY_PERIOD:
-      return InputKey::KEY_PERIOD;
+      return InputKey::Period;
     case GLFW_KEY_SLASH:
-      return InputKey::KEY_SLASH;
+      return InputKey::Slash;
     case GLFW_KEY_LEFT_SHIFT:
-      return InputKey::KEY_LSHIFT;
+      return InputKey::LShift;
     case GLFW_KEY_RIGHT_SHIFT:
-      return InputKey::KEY_RSHIFT;
+      return InputKey::RShift;
     case GLFW_KEY_LEFT_CONTROL:
-      return InputKey::KEY_LCONTROL;
+      return InputKey::LCtrl;
     case GLFW_KEY_LEFT_ALT:
-      return InputKey::KEY_LMENU;
+      return InputKey::LMenu;
     case GLFW_KEY_CAPS_LOCK:
-      return InputKey::KEY_CAPITAL;
+      return InputKey::Capital;
     case GLFW_KEY_F1:
-      return InputKey::KEY_F1;
+      return InputKey::F1;
     case GLFW_KEY_F2:
-      return InputKey::KEY_F2;
+      return InputKey::F2;
     case GLFW_KEY_F3:
-      return InputKey::KEY_F3;
+      return InputKey::F3;
     case GLFW_KEY_F4:
-      return InputKey::KEY_F4;
+      return InputKey::F4;
     case GLFW_KEY_F5:
-      return InputKey::KEY_F5;
+      return InputKey::F5;
     case GLFW_KEY_F6:
-      return InputKey::KEY_F6;
+      return InputKey::F6;
     case GLFW_KEY_F7:
-      return InputKey::KEY_F7;
+      return InputKey::F7;
     case GLFW_KEY_F8:
-      return InputKey::KEY_F8;
+      return InputKey::F8;
     case GLFW_KEY_F9:
-      return InputKey::KEY_F9;
+      return InputKey::F9;
     case GLFW_KEY_F10:
-      return InputKey::KEY_F10;
+      return InputKey::F10;
     case GLFW_KEY_F11:
-      return InputKey::KEY_F11;
+      return InputKey::F11;
     case GLFW_KEY_F12:
-      return InputKey::KEY_F12;
+      return InputKey::F12;
     case GLFW_KEY_UP:
-      return InputKey::KEY_UP;
+      return InputKey::Up;
     case GLFW_KEY_LEFT:
-      return InputKey::KEY_LEFT;
+      return InputKey::Left;
     case GLFW_KEY_RIGHT:
-      return InputKey::KEY_RIGHT;
+      return InputKey::Right;
     case GLFW_KEY_DOWN:
-      return InputKey::KEY_DOWN;
+      return InputKey::Down;
     default:
-      return InputKey::KEY_NONE;
+      return nullopt;
   }
 }
 
-InputButton map_button(int button) {
+Optional<MouseButton> map_button(int button) {
   switch (button) {
     case GLFW_MOUSE_BUTTON_LEFT:
-      return InputButton::BUTTON_LEFT;
+      return MouseButton::Left;
     case GLFW_MOUSE_BUTTON_RIGHT:
-      return InputButton::BUTTON_RIGHT;
+      return MouseButton::Right;
     case GLFW_MOUSE_BUTTON_MIDDLE:
-      return InputButton::BUTTON_MIDDLE;
+      return MouseButton::Middle;
     default:
-      return InputButton::BUTTON_NONE;
+      return nullopt;
   }
 }
 
@@ -241,9 +242,11 @@ void Display::init(const char* title, const DisplayMode& mode, bool fullscreen,
   glfwSetMouseButtonCallback(
     win, +[](GLFWwindow* w, int button, int action, int mods) {
       KAWA_UNUSED(mods);
-      auto& self = *static_cast<Display*>(glfwGetWindowUserPointer(w));
-      if (self._listener) {
-        self._listener->on_mouse_button(map_button(button), action == GLFW_PRESS);
+      if (auto butt = map_button(button)) {
+        auto& self = *static_cast<Display*>(glfwGetWindowUserPointer(w));
+        if (self._listener) {
+          self._listener->on_mouse_button(*butt, action == GLFW_PRESS);
+        }
       }
     });
 
@@ -268,9 +271,11 @@ void Display::init(const char* title, const DisplayMode& mode, bool fullscreen,
     win, +[](GLFWwindow* w, int key, int scancode, int action, int mods) {
       KAWA_UNUSED(scancode);
       KAWA_UNUSED(mods);
-      auto& self = *static_cast<Display*>(glfwGetWindowUserPointer(w));
-      if (self._listener) {
-        self._listener->on_key(map_key(key), action != GLFW_RELEASE, action == GLFW_REPEAT);
+      if (auto k = map_key(key)) {
+        auto& self = *static_cast<Display*>(glfwGetWindowUserPointer(w));
+        if (self._listener) {
+          self._listener->on_key(*k, action != GLFW_RELEASE, action == GLFW_REPEAT);
+        }
       }
     });
 
@@ -295,6 +300,61 @@ void Display::poll_events() {
     return;
   }
   glfwPollEvents();
+
+  if (!_listener) {
+    return;
+  }
+
+  if (!glfwJoystickPresent(GLFW_JOYSTICK_1) || !glfwJoystickIsGamepad(GLFW_JOYSTICK_1)) {
+    if (_gamepad_connected) {
+      for (u32 i = 0; i < GAMEPAD_BUTTON_COUNT; ++i) {
+        _gamepad_buttons[i] = false;
+        _listener->on_gamepad_button(static_cast<GamepadButton>(i), false);
+      }
+      for (u32 i = 0; i < GAMEPAD_AXIS_COUNT; ++i) {
+        _gamepad_buttons[i] = 0.f;
+        _listener->on_gamepad_axis(static_cast<GamepadAxis>(i), 0.f);
+      }
+    }
+    _gamepad_connected = false;
+    return;
+  }
+
+  GLFWgamepadstate state;
+  if (!glfwGetGamepadState(GLFW_JOYSTICK_1, &state)) {
+    return;
+  }
+
+  if (!_gamepad_connected) {
+    _gamepad_connected = true;
+    for (size_t i = 0; i < _gamepad_buttons.size(); ++i) {
+      _gamepad_buttons[i] = state.buttons[i] == GLFW_PRESS;
+    }
+    for (size_t i = 0; i < _gamepad_axes.size(); ++i) {
+      _gamepad_axes[i] = state.axes[i];
+    }
+    return;
+  }
+
+  for (size_t i = 0; i < _gamepad_buttons.size(); ++i) {
+    const bool pressed = state.buttons[i] == GLFW_PRESS;
+    if (pressed != _gamepad_buttons[i]) {
+      _gamepad_buttons[i] = pressed;
+      _listener->on_gamepad_button(static_cast<GamepadButton>(i), pressed);
+    }
+  }
+
+  for (size_t i = 0; i < _gamepad_axes.size(); ++i) {
+    f32 value = state.axes[i];
+    if (i == static_cast<size_t>(GamepadAxis::LeftTrigger) ||
+        i == static_cast<size_t>(GamepadAxis::RightTrigger)) {
+      value = ran::clamp((value + 1.f) * 0.5f, 0.f, 1.f);
+    }
+    if (ran::abs(value - _gamepad_axes[i]) > 0.001f) {
+      _gamepad_axes[i] = value;
+      _listener->on_gamepad_axis(static_cast<GamepadAxis>(i), value);
+    }
+  }
 }
 
 void Display::swap_buffers() {

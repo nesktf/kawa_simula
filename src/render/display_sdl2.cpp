@@ -15,183 +15,227 @@ void* Display::proc_address_func() {
 
 namespace {
 
-InputKey map_scancode(SDL_Scancode code) {
+Optional<InputKey> map_scancode(SDL_Scancode code) {
   switch (code) {
     case SDL_SCANCODE_0:
-      return InputKey::KEY_0;
+      return InputKey::N0;
     case SDL_SCANCODE_1:
-      return InputKey::KEY_1;
+      return InputKey::N1;
     case SDL_SCANCODE_2:
-      return InputKey::KEY_2;
+      return InputKey::N2;
     case SDL_SCANCODE_3:
-      return InputKey::KEY_3;
+      return InputKey::N3;
     case SDL_SCANCODE_4:
-      return InputKey::KEY_4;
+      return InputKey::N4;
     case SDL_SCANCODE_5:
-      return InputKey::KEY_5;
+      return InputKey::N5;
     case SDL_SCANCODE_6:
-      return InputKey::KEY_6;
+      return InputKey::N6;
     case SDL_SCANCODE_7:
-      return InputKey::KEY_7;
+      return InputKey::N7;
     case SDL_SCANCODE_8:
-      return InputKey::KEY_8;
+      return InputKey::N8;
     case SDL_SCANCODE_9:
-      return InputKey::KEY_9;
+      return InputKey::N9;
     case SDL_SCANCODE_A:
-      return InputKey::KEY_A;
+      return InputKey::A;
     case SDL_SCANCODE_B:
-      return InputKey::KEY_B;
+      return InputKey::B;
     case SDL_SCANCODE_C:
-      return InputKey::KEY_C;
+      return InputKey::C;
     case SDL_SCANCODE_D:
-      return InputKey::KEY_D;
+      return InputKey::D;
     case SDL_SCANCODE_E:
-      return InputKey::KEY_E;
+      return InputKey::E;
     case SDL_SCANCODE_F:
-      return InputKey::KEY_F;
+      return InputKey::F;
     case SDL_SCANCODE_G:
-      return InputKey::KEY_G;
+      return InputKey::G;
     case SDL_SCANCODE_H:
-      return InputKey::KEY_H;
+      return InputKey::H;
     case SDL_SCANCODE_I:
-      return InputKey::KEY_I;
+      return InputKey::I;
     case SDL_SCANCODE_J:
-      return InputKey::KEY_J;
+      return InputKey::J;
     case SDL_SCANCODE_K:
-      return InputKey::KEY_K;
+      return InputKey::K;
     case SDL_SCANCODE_L:
-      return InputKey::KEY_L;
+      return InputKey::L;
     case SDL_SCANCODE_M:
-      return InputKey::KEY_M;
+      return InputKey::M;
     case SDL_SCANCODE_N:
-      return InputKey::KEY_N;
+      return InputKey::N;
     case SDL_SCANCODE_O:
-      return InputKey::KEY_O;
+      return InputKey::O;
     case SDL_SCANCODE_P:
-      return InputKey::KEY_P;
+      return InputKey::P;
     case SDL_SCANCODE_Q:
-      return InputKey::KEY_Q;
+      return InputKey::Q;
     case SDL_SCANCODE_R:
-      return InputKey::KEY_R;
+      return InputKey::R;
     case SDL_SCANCODE_S:
-      return InputKey::KEY_S;
+      return InputKey::S;
     case SDL_SCANCODE_T:
-      return InputKey::KEY_T;
+      return InputKey::T;
     case SDL_SCANCODE_U:
-      return InputKey::KEY_U;
+      return InputKey::U;
     case SDL_SCANCODE_V:
-      return InputKey::KEY_V;
+      return InputKey::V;
     case SDL_SCANCODE_W:
-      return InputKey::KEY_W;
+      return InputKey::W;
     case SDL_SCANCODE_X:
-      return InputKey::KEY_X;
+      return InputKey::X;
     case SDL_SCANCODE_Y:
-      return InputKey::KEY_Y;
+      return InputKey::Y;
     case SDL_SCANCODE_Z:
-      return InputKey::KEY_Z;
+      return InputKey::Z;
     case SDL_SCANCODE_ESCAPE:
-      return InputKey::KEY_ESCAPE;
+      return InputKey::Escape;
     case SDL_SCANCODE_RETURN:
-      return InputKey::KEY_RETURN;
+      return InputKey::Return;
     case SDL_SCANCODE_BACKSPACE:
-      return InputKey::KEY_BACK;
+      return InputKey::Back;
     case SDL_SCANCODE_TAB:
-      return InputKey::KEY_TAB;
+      return InputKey::Tab;
     case SDL_SCANCODE_SPACE:
-      return InputKey::KEY_SPACE;
+      return InputKey::Space;
     case SDL_SCANCODE_MINUS:
-      return InputKey::KEY_MINUS;
+      return InputKey::Minus;
     case SDL_SCANCODE_EQUALS:
-      return InputKey::KEY_EQUALS;
+      return InputKey::Equals;
     case SDL_SCANCODE_LEFTBRACKET:
-      return InputKey::KEY_LBRACKET;
+      return InputKey::LBracket;
     case SDL_SCANCODE_RIGHTBRACKET:
-      return InputKey::KEY_RBRACKET;
+      return InputKey::RBracket;
     case SDL_SCANCODE_BACKSLASH:
-      return InputKey::KEY_BACKSLASH;
+      return InputKey::Backslash;
     case SDL_SCANCODE_SEMICOLON:
-      return InputKey::KEY_SEMICOLON;
+      return InputKey::Semicolon;
     case SDL_SCANCODE_APOSTROPHE:
-      return InputKey::KEY_APOSTROPHE;
+      return InputKey::Apostrophe;
     case SDL_SCANCODE_GRAVE:
-      return InputKey::KEY_GRAVE;
+      return InputKey::Grave;
     case SDL_SCANCODE_COMMA:
-      return InputKey::KEY_COMMA;
+      return InputKey::Comma;
     case SDL_SCANCODE_PERIOD:
-      return InputKey::KEY_PERIOD;
+      return InputKey::Period;
     case SDL_SCANCODE_SLASH:
-      return InputKey::KEY_SLASH;
+      return InputKey::Slash;
     case SDL_SCANCODE_LSHIFT:
-      return InputKey::KEY_LSHIFT;
+      return InputKey::LShift;
     case SDL_SCANCODE_RSHIFT:
-      return InputKey::KEY_RSHIFT;
+      return InputKey::RShift;
     case SDL_SCANCODE_LCTRL:
-      return InputKey::KEY_LCONTROL;
+      return InputKey::LCtrl;
     case SDL_SCANCODE_LALT:
-      return InputKey::KEY_LMENU;
+      return InputKey::LMenu;
     case SDL_SCANCODE_CAPSLOCK:
-      return InputKey::KEY_CAPITAL;
+      return InputKey::Capital;
     case SDL_SCANCODE_F1:
-      return InputKey::KEY_F1;
+      return InputKey::F1;
     case SDL_SCANCODE_F2:
-      return InputKey::KEY_F2;
+      return InputKey::F2;
     case SDL_SCANCODE_F3:
-      return InputKey::KEY_F3;
+      return InputKey::F3;
     case SDL_SCANCODE_F4:
-      return InputKey::KEY_F4;
+      return InputKey::F4;
     case SDL_SCANCODE_F5:
-      return InputKey::KEY_F5;
+      return InputKey::F5;
     case SDL_SCANCODE_F6:
-      return InputKey::KEY_F6;
+      return InputKey::F6;
     case SDL_SCANCODE_F7:
-      return InputKey::KEY_F7;
+      return InputKey::F7;
     case SDL_SCANCODE_F8:
-      return InputKey::KEY_F8;
+      return InputKey::F8;
     case SDL_SCANCODE_F9:
-      return InputKey::KEY_F9;
+      return InputKey::F9;
     case SDL_SCANCODE_F10:
-      return InputKey::KEY_F10;
+      return InputKey::F10;
     case SDL_SCANCODE_F11:
-      return InputKey::KEY_F11;
+      return InputKey::F11;
     case SDL_SCANCODE_F12:
-      return InputKey::KEY_F12;
+      return InputKey::F12;
     case SDL_SCANCODE_UP:
-      return InputKey::KEY_UP;
+      return InputKey::Up;
     case SDL_SCANCODE_LEFT:
-      return InputKey::KEY_LEFT;
+      return InputKey::Left;
     case SDL_SCANCODE_RIGHT:
-      return InputKey::KEY_RIGHT;
+      return InputKey::Right;
     case SDL_SCANCODE_DOWN:
-      return InputKey::KEY_DOWN;
+      return InputKey::Down;
     default:
-      return InputKey::KEY_NONE;
+      return nullopt;
   }
 }
 
-InputButton map_button(Uint8 button) {
+Optional<MouseButton> map_button(Uint8 button) {
   switch (button) {
     case SDL_BUTTON_LEFT:
-      return InputButton::BUTTON_LEFT;
+      return MouseButton::Left;
     case SDL_BUTTON_RIGHT:
-      return InputButton::BUTTON_RIGHT;
+      return MouseButton::Right;
     case SDL_BUTTON_MIDDLE:
-      return InputButton::BUTTON_MIDDLE;
+      return MouseButton::Middle;
     default:
-      return InputButton::BUTTON_NONE;
+      return nullopt;
   }
 }
 
-constexpr std::array<InputKey, 4> s_move_keys = {
-  InputKey::KEY_W,
-  InputKey::KEY_S,
-  InputKey::KEY_A,
-  InputKey::KEY_D,
-};
+Optional<GamepadButton> map_gamepad_button(SDL_GameControllerButton button) {
+  switch (button) {
+    case SDL_CONTROLLER_BUTTON_A:
+      return GamepadButton::A;
+    case SDL_CONTROLLER_BUTTON_B:
+      return GamepadButton::B;
+    case SDL_CONTROLLER_BUTTON_X:
+      return GamepadButton::X;
+    case SDL_CONTROLLER_BUTTON_Y:
+      return GamepadButton::Y;
+    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
+      return GamepadButton::LB;
+    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
+      return GamepadButton::RB;
+    case SDL_CONTROLLER_BUTTON_BACK:
+      return GamepadButton::Back;
+    case SDL_CONTROLLER_BUTTON_START:
+      return GamepadButton::Start;
+    case SDL_CONTROLLER_BUTTON_GUIDE:
+      return GamepadButton::Guide;
+    case SDL_CONTROLLER_BUTTON_LEFTSTICK:
+      return GamepadButton::LStick;
+    case SDL_CONTROLLER_BUTTON_RIGHTSTICK:
+      return GamepadButton::RStick;
+    case SDL_CONTROLLER_BUTTON_DPAD_UP:
+      return GamepadButton::DPadUp;
+    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
+      return GamepadButton::DPadRight;
+    case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
+      return GamepadButton::DPadDown;
+    case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
+      return GamepadButton::DPadLeft;
+    default:
+      return nullopt;
+  }
+}
 
-constexpr Sint16 s_stick_move_threshold = 12000;
-constexpr Sint16 s_trigger_threshold = 16384;
-constexpr f64 s_stick_deadzone = 0.15;
-constexpr f64 s_stick_cursor_speed = 750.0;
+Optional<GamepadAxis> map_gamepad_axis(SDL_GameControllerAxis axis) {
+  switch (axis) {
+    case SDL_CONTROLLER_AXIS_LEFTX:
+      return GamepadAxis::LeftX;
+    case SDL_CONTROLLER_AXIS_LEFTY:
+      return GamepadAxis::LeftY;
+    case SDL_CONTROLLER_AXIS_RIGHTX:
+      return GamepadAxis::RightX;
+    case SDL_CONTROLLER_AXIS_RIGHTY:
+      return GamepadAxis::RightY;
+    case SDL_CONTROLLER_AXIS_TRIGGERLEFT:
+      return GamepadAxis::LeftTrigger;
+    case SDL_CONTROLLER_AXIS_TRIGGERRIGHT:
+      return GamepadAxis::RightTrigger;
+    default:
+      return nullopt;
+  }
+}
 
 } // namespace
 
@@ -303,19 +347,6 @@ void Display::poll_events() {
     fb_h = _mode.height > 0 ? _mode.height : 720;
   }
 
-  const auto update_move_dir = [&](size_t idx, bool dpad, bool stick, bool is_dpad) {
-    const bool prev = _dpad_dirs[idx] || _stick_dirs[idx];
-    if (is_dpad) {
-      _dpad_dirs[idx] = dpad;
-    } else {
-      _stick_dirs[idx] = stick;
-    }
-    const bool curr = _dpad_dirs[idx] || _stick_dirs[idx];
-    if (curr != prev && _listener) {
-      _listener->on_key(s_move_keys[idx], curr, false);
-    }
-  };
-
   SDL_Event ev;
   while (SDL_PollEvent(&ev)) {
     switch (ev.type) {
@@ -348,8 +379,9 @@ void Display::poll_events() {
       case SDL_MOUSEBUTTONDOWN:
         [[fallthrough]];
       case SDL_MOUSEBUTTONUP: {
-        if (_listener) {
-          _listener->on_mouse_button(map_button(ev.button.button), ev.button.state == SDL_PRESSED);
+        const auto butt = map_button(ev.button.button);
+        if (butt && _listener) {
+          _listener->on_mouse_button(*butt, ev.button.state == SDL_PRESSED);
         }
       } break;
       case SDL_MOUSEMOTION: {
@@ -372,9 +404,9 @@ void Display::poll_events() {
       case SDL_KEYDOWN:
         [[fallthrough]];
       case SDL_KEYUP: {
-        if (_listener) {
-          _listener->on_key(map_scancode(ev.key.keysym.scancode), ev.key.state == SDL_PRESSED,
-                            ev.key.repeat != 0);
+        const auto key = map_scancode(ev.key.keysym.scancode);
+        if (key && _listener) {
+          _listener->on_key(*key, ev.key.state == SDL_PRESSED, ev.key.repeat != 0);
         }
       } break;
       case SDL_TEXTINPUT: {
@@ -409,94 +441,20 @@ void Display::poll_events() {
       case SDL_CONTROLLERBUTTONDOWN:
         [[fallthrough]];
       case SDL_CONTROLLERBUTTONUP: {
-        const bool pressed = ev.cbutton.state == SDL_PRESSED;
-        switch (ev.cbutton.button) {
-          case SDL_CONTROLLER_BUTTON_A: {
-            if (_listener) {
-              _listener->on_key(InputKey::KEY_SPACE, pressed, false);
-            }
-          } break;
-          case SDL_CONTROLLER_BUTTON_B: {
-            if (_listener) {
-              _listener->on_key(InputKey::KEY_LSHIFT, pressed, false);
-            }
-          } break;
-          case SDL_CONTROLLER_BUTTON_X: {
-            if (_listener) {
-              _listener->on_key(InputKey::KEY_Q, pressed, false);
-            }
-          } break;
-          case SDL_CONTROLLER_BUTTON_Y: {
-            if (_listener) {
-              _listener->on_key(InputKey::KEY_E, pressed, false);
-            }
-          } break;
-          case SDL_CONTROLLER_BUTTON_START: {
-            if (_listener) {
-              _listener->on_key(InputKey::KEY_ESCAPE, pressed, false);
-            }
-          } break;
-          case SDL_CONTROLLER_BUTTON_BACK: {
-            if (_listener) {
-              _listener->on_key(InputKey::KEY_F3, pressed, false);
-            }
-          } break;
-          case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: {
-            if (pressed && _listener) {
-              _listener->on_scroll(1.0);
-            }
-          } break;
-          case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: {
-            if (pressed && _listener) {
-              _listener->on_scroll(-1.0);
-            }
-          } break;
-          case SDL_CONTROLLER_BUTTON_DPAD_UP: {
-            update_move_dir(0, pressed, false, true);
-          } break;
-          case SDL_CONTROLLER_BUTTON_DPAD_DOWN: {
-            update_move_dir(1, pressed, false, true);
-          } break;
-          case SDL_CONTROLLER_BUTTON_DPAD_LEFT: {
-            update_move_dir(2, pressed, false, true);
-          } break;
-          case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: {
-            update_move_dir(3, pressed, false, true);
-          } break;
-          default:
-            break;
+        const auto butt =
+          map_gamepad_button(static_cast<SDL_GameControllerButton>(ev.cbutton.button));
+        if (butt && _listener) {
+          _listener->on_gamepad_button(*butt, ev.cbutton.state == SDL_PRESSED);
         }
       } break;
       case SDL_CONTROLLERAXISMOTION: {
-        switch (ev.caxis.axis) {
-          case SDL_CONTROLLER_AXIS_LEFTX: {
-            update_move_dir(2, false, ev.caxis.value < -s_stick_move_threshold, false);
-            update_move_dir(3, false, ev.caxis.value > s_stick_move_threshold, false);
-          } break;
-          case SDL_CONTROLLER_AXIS_LEFTY: {
-            update_move_dir(0, false, ev.caxis.value < -s_stick_move_threshold, false);
-            update_move_dir(1, false, ev.caxis.value > s_stick_move_threshold, false);
-          } break;
-          case SDL_CONTROLLER_AXIS_TRIGGERLEFT: {
-            const bool pressed = ev.caxis.value > s_trigger_threshold;
-            if (pressed != _trig_left_pressed) {
-              _trig_left_pressed = pressed;
-              if (_listener) {
-                _listener->on_mouse_button(InputButton::BUTTON_RIGHT, pressed);
-              }
-            }
-          } break;
-          case SDL_CONTROLLER_AXIS_TRIGGERRIGHT: {
-            const bool pressed = ev.caxis.value > s_trigger_threshold;
-            if (pressed != _trig_right_pressed) {
-              _trig_right_pressed = pressed;
-              if (_listener) {
-                _listener->on_mouse_button(InputButton::BUTTON_LEFT, pressed);
-              }
-            }
-          } break;
-          default:
-            break;
+        const auto axis = map_gamepad_axis(static_cast<SDL_GameControllerAxis>(ev.caxis.axis));
+        if (axis && _listener) {
+          f32 value = static_cast<f32>(ev.caxis.value) / 32767.f;
+          if (*axis == GamepadAxis::LeftTrigger || *axis == GamepadAxis::RightTrigger) {
+            value = ran::clamp(value, 0.f, 1.f);
+          }
+          _listener->on_gamepad_axis(*axis, value);
         }
       } break;
       case SDL_FINGERDOWN: {
@@ -513,7 +471,7 @@ void Display::poll_events() {
             if (_listener) {
               _listener->on_cursor_pos(_cursor_x, _cursor_y);
               _touch_left_pressed = true;
-              _listener->on_mouse_button(InputButton::BUTTON_LEFT, true);
+              _listener->on_mouse_button(MouseButton::Left, true);
             }
           }
         }
@@ -541,7 +499,7 @@ void Display::poll_events() {
           if (_touch_left_pressed) {
             _touch_left_pressed = false;
             if (_listener) {
-              _listener->on_mouse_button(InputButton::BUTTON_LEFT, false);
+              _listener->on_mouse_button(MouseButton::Left, false);
             }
           }
         }
@@ -557,14 +515,16 @@ void Display::poll_events() {
   }
   _last_perf_counter = now;
 
+  static constexpr f64 STICK_DEADZONE = 0.15;
+  static constexpr f64 STICK_CURSOR_SPEED = 750.0;
   if (_controller && _listener) {
     auto* gc = (SDL_GameController*)_controller;
     const f64 rx = (f64)SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTX) / 32767.0;
     const f64 ry = (f64)SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTY) / 32767.0;
     const f64 mag = std::hypot(rx, ry);
-    if (mag > s_stick_deadzone) {
-      const f64 norm = std::min((mag - s_stick_deadzone) / (1.0 - s_stick_deadzone), 1.0);
-      const f64 speed = norm * (0.35 + 0.65 * norm) * s_stick_cursor_speed * dt;
+    if (mag > STICK_DEADZONE) {
+      const f64 norm = std::min((mag - STICK_DEADZONE) / (1.0 - STICK_DEADZONE), 1.0);
+      const f64 speed = norm * (0.35 + 0.65 * norm) * STICK_CURSOR_SPEED * dt;
       _cursor_x += (rx / mag) * speed;
       _cursor_y += (ry / mag) * speed;
       if (!_grabbed) {
@@ -620,7 +580,7 @@ void Display::set_grabbed(bool grabbed) {
     if (_touch_left_pressed) {
       _touch_left_pressed = false;
       if (_listener) {
-        _listener->on_mouse_button(InputButton::BUTTON_LEFT, false);
+        _listener->on_mouse_button(MouseButton::Left, false);
       }
     }
   } else {

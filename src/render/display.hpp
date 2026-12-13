@@ -6,90 +6,123 @@
 
 namespace kawa {
 
-enum class InputKey {
-  KEY_NONE = 0,
-  KEY_ESCAPE = 1,
-  KEY_1 = 2,
-  KEY_2 = 3,
-  KEY_3 = 4,
-  KEY_4 = 5,
-  KEY_5 = 6,
-  KEY_6 = 7,
-  KEY_7 = 8,
-  KEY_8 = 9,
-  KEY_9 = 10,
-  KEY_0 = 11,
-  KEY_MINUS = 12,
-  KEY_EQUALS = 13,
-  KEY_BACK = 14,
-  KEY_TAB = 15,
-  KEY_Q = 16,
-  KEY_W = 17,
-  KEY_E = 18,
-  KEY_R = 19,
-  KEY_T = 20,
-  KEY_Y = 21,
-  KEY_U = 22,
-  KEY_I = 23,
-  KEY_O = 24,
-  KEY_P = 25,
-  KEY_LBRACKET = 26,
-  KEY_RBRACKET = 27,
-  KEY_RETURN = 28,
-  KEY_LCONTROL = 29,
-  KEY_A = 30,
-  KEY_S = 31,
-  KEY_D = 32,
-  KEY_F = 33,
-  KEY_G = 34,
-  KEY_H = 35,
-  KEY_J = 36,
-  KEY_K = 37,
-  KEY_L = 38,
-  KEY_SEMICOLON = 39,
-  KEY_APOSTROPHE = 40,
-  KEY_GRAVE = 41,
-  KEY_LSHIFT = 42,
-  KEY_BACKSLASH = 43,
-  KEY_Z = 44,
-  KEY_X = 45,
-  KEY_C = 46,
-  KEY_V = 47,
-  KEY_B = 48,
-  KEY_N = 49,
-  KEY_M = 50,
-  KEY_COMMA = 51,
-  KEY_PERIOD = 52,
-  KEY_SLASH = 53,
-  KEY_RSHIFT = 54,
-  KEY_MULTIPLY = 55,
-  KEY_LMENU = 56,
-  KEY_SPACE = 57,
-  KEY_CAPITAL = 58,
-  KEY_F1 = 59,
-  KEY_F2 = 60,
-  KEY_F3 = 61,
-  KEY_F4 = 62,
-  KEY_F5 = 63,
-  KEY_F6 = 64,
-  KEY_F7 = 65,
-  KEY_F8 = 66,
-  KEY_F9 = 67,
-  KEY_F10 = 68,
-  KEY_F11 = 87,
-  KEY_F12 = 88,
-  KEY_UP = 200,
-  KEY_LEFT = 203,
-  KEY_RIGHT = 205,
-  KEY_DOWN = 208,
+enum class InputKey : u8 {
+  N0 = 0,
+  N1,
+  N2,
+  N3,
+  N4,
+  N5,
+  N6,
+  N7,
+  N8,
+  N9,
+  Q,
+  W,
+  E,
+  R,
+  T,
+  Y,
+  U,
+  I,
+  O,
+  P,
+  A,
+  S,
+  D,
+  F,
+  G,
+  H,
+  J,
+  K,
+  L,
+  Z,
+  X,
+  C,
+  V,
+  B,
+  N,
+  M,
+  Escape,
+  Minus,
+  Equals,
+  Back,
+  Tab,
+  LBracket,
+  RBracket,
+  Return,
+  LCtrl,
+  Semicolon,
+  Apostrophe,
+  Grave,
+  LShift,
+  Backslash,
+  Comma,
+  Period,
+  Slash,
+  RShift,
+  Multiply,
+  LMenu,
+  Space,
+  Capital,
+  F1,
+  F2,
+  F3,
+  F4,
+  F5,
+  F6,
+  F7,
+  F8,
+  F9,
+  F10,
+  F11,
+  F12,
+  Up,
+  Left,
+  Right,
+  Down,
 };
 
-enum class InputButton {
-  BUTTON_NONE = -1,
-  BUTTON_LEFT = 0,
-  BUTTON_RIGHT = 1,
-  BUTTON_MIDDLE = 2,
+constexpr inline size_t INPUT_KEY_COUNT = static_cast<size_t>(InputKey::Down) + 1;
+
+enum class MouseButton : u8 {
+  Left = 0,
+  Right,
+  Middle,
 };
+
+constexpr inline size_t MOUSE_BUTTON_COUNT = static_cast<size_t>(MouseButton::Middle) + 1;
+
+enum class GamepadButton : u8 {
+  A,
+  B,
+  X,
+  Y,
+  LB,
+  RB,
+  Back,
+  Start,
+  Guide,
+  LStick,
+  RStick,
+  DPadUp,
+  DPadRight,
+  DPadDown,
+  DPadLeft,
+};
+
+constexpr inline size_t GAMEPAD_BUTTON_COUNT = static_cast<size_t>(GamepadButton::DPadLeft) + 1;
+
+enum class GamepadAxis : u8 {
+  LeftX = 0,
+  LeftY,
+  RightX,
+  RightY,
+  LeftTrigger,
+  RightTrigger,
+};
+
+constexpr inline size_t GAMEPAD_AXIS_COUNT = static_cast<size_t>(GamepadAxis::RightTrigger) + 1;
 
 struct DisplayMode {
   i32 width{1};
@@ -103,10 +136,12 @@ class IDisplayListener {
 public:
   virtual ~IDisplayListener() = default;
   virtual void on_fb_resize(i32 width, i32 height) = 0;
-  virtual void on_mouse_button(InputButton button, bool pressed) = 0;
+  virtual void on_mouse_button(MouseButton button, bool pressed) = 0;
   virtual void on_cursor_pos(f64 xpos, f64 ypos) = 0;
   virtual void on_scroll(f64 yoffset) = 0;
   virtual void on_key(InputKey key, bool pressed, bool repeat) = 0;
+  virtual void on_gamepad_button(GamepadButton button, bool pressed) = 0;
+  virtual void on_gamepad_axis(GamepadAxis axis, f32 value) = 0;
   virtual void on_char(u32 codepoint) = 0;
 };
 
@@ -143,6 +178,8 @@ private:
   void* _controller{nullptr};
   IDisplayListener* _listener{nullptr};
   DisplayMode _mode{};
+  Array<bool, GAMEPAD_BUTTON_COUNT> _gamepad_buttons{};
+  Array<f32, GAMEPAD_AXIS_COUNT> _gamepad_axes{};
   f64 _cursor_x{0.0};
   f64 _cursor_y{0.0};
   u64 _last_perf_counter{0};
@@ -152,10 +189,7 @@ private:
   bool _active{true};
   bool _touch_active{false};
   bool _touch_left_pressed{false};
-  bool _trig_left_pressed{false};
-  bool _trig_right_pressed{false};
-  Array<bool, 4> _dpad_dirs{};
-  Array<bool, 4> _stick_dirs{};
+  bool _gamepad_connected{false};
 };
 
 } // namespace kawa
