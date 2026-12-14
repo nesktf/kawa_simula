@@ -17,7 +17,7 @@ namespace {
 constexpr size_t MAX_QUADS_PER_FLUSH = 16384;
 constexpr size_t MAX_VERTS_PER_FLUSH = MAX_QUADS_PER_FLUSH * 4;
 constexpr size_t MAX_INDICES_PER_FLUSH = MAX_QUADS_PER_FLUSH * 6;
-constexpr size_t DRAW_LAYER_COUNT = 8;
+constexpr size_t DRAW_LAYER_COUNT = 9;
 constexpr size_t BLEND_MODE_COUNT = 3;
 
 struct DeviceRes {
@@ -512,7 +512,7 @@ void Renderer2D::end_frame() {
   self->device->update_buffer(self->res.frame_ubo, 0, &pf_proj, sizeof(pf_proj));
   self->device->bind_uniform_buffer(0, self->res.frame_ubo, 0, sizeof(pf_proj));
 
-  for (size_t i = 0; i < static_cast<size_t>(DrawLayer::Ui); ++i) {
+  for (size_t i = 0; i < static_cast<size_t>(DrawLayer::UiBg); ++i) {
     flush_layer(static_cast<DrawLayer>(i));
   }
 
@@ -527,8 +527,9 @@ void Renderer2D::end_frame() {
   self->device->update_buffer(self->res.frame_ubo, 0, &ui_proj, sizeof(ran::Mat4f32));
   self->device->bind_uniform_buffer(0, self->res.frame_ubo, 0, sizeof(ran::Mat4f32));
 
-  if (self->render_playfield) {
+  flush_layer(DrawLayer::UiBg);
 
+  if (self->render_playfield) {
     if (auto pf_tex = self->device->render_target_color_texture(self->res.playfield_rt)) {
       const auto comp_center = self->viewport.pos + self->viewport.shake_offset;
       const Vec2f32 comp_size{

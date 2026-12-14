@@ -14,6 +14,7 @@ enum class DrawLayer : u8 {
   Laser,
   Particle,
   Overlay,
+  UiBg,
   Ui,
 };
 
