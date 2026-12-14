@@ -734,8 +734,8 @@ TEST_CASE("bound tasks are cancelled when their entity is removed", "[stage/task
 
   LuaTask task = fixture.lua()["task"];
   const TaskHandle handle = task.handle();
-  const EntityHandle entity = pack_freelist_handle(7, 1);
-  const EntityHandle other = pack_freelist_handle(8, 1);
+  const EntityHandle entity = make_entity_handle<EntityKind::Enemy>(pack_freelist_handle(7, 1));
+  const EntityHandle other = make_entity_handle<EntityKind::Enemy>(pack_freelist_handle(8, 1));
 
   fixture.tasks().bind_entity(handle, entity);
   CHECK(fixture.tasks().task_alive(handle));
