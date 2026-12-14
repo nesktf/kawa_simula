@@ -67,7 +67,7 @@ do
   require("boss")
   require("player")
 
-  local stage = kawa.register_stage("test_stage", {
+  kawa.register_stage("test_stage", {
     name = "stage0.name",
     desc = "stage0.desc",
     timeline = stage_timeline,
@@ -75,6 +75,6 @@ do
   kawa.register_story("test_story", {
     name = "story.name",
     desc = "story.desc",
-    stages = { stage },
+    stages = { "test_stage" },
   })
 end

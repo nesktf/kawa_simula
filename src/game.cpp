@@ -1,15 +1,17 @@
 #include "game.hpp"
 
 #include "assets/asset_manager.hpp"
-#include "core.hpp"
 #include "model/registry.hpp"
+#include "model/stage_type.hpp"
 #include "package/mod_loader.hpp"
 #include "render/renderer2d.hpp"
 #include "util/logger.hpp"
 
 #include <glad/glad.h>
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 
 namespace kawa {
 
@@ -25,10 +27,32 @@ constexpr bool s_start_fullscreen = true;
 constexpr bool s_start_fullscreen = false;
 #endif
 
+template<f64 FIXED_STEP, u64 MAX_CATCHUP_STEPS>
+auto make_fixed_stepper() {
+  using Clock = std::chrono::steady_clock;
+  auto previous = Clock::now();
+  f64 accumulator = 0.;
+  return [=](auto&& func) mutable {
+    const auto now = Clock::now();
+    accumulator += std::chrono::duration<f64>(now - previous).count();
+    previous = now;
+    accumulator = std::min(accumulator, FIXED_STEP * 250.0);
+
+    u32 steps = 0;
+    for (; accumulator >= FIXED_STEP && steps < MAX_CATCHUP_STEPS; ++steps) {
+      std::forward<decltype(func)>(func)();
+      accumulator -= FIXED_STEP;
+    }
+    if (steps == MAX_CATCHUP_STEPS) {
+      accumulator = 0.0;
+    }
+  };
+};
+
 } // namespace
 
 GameContext::GameContext(GamePaths&& paths) :
-    _paths(std::move(paths)), _display(), _script(), _saves(), _stage() {}
+    _paths(std::move(paths)), _display(), _input(), _script(), _saves(), _stage() {}
 
 GameContext::~GameContext() {
   _stage.reset();
@@ -120,17 +144,32 @@ void GameContext::run() {
 
   kawa_info("Ohayou1!1!!!");
 
-  SpriteId sprite = AssetManager::find_sprite(NamespacedKey::of("kawa_testmod", "cirno_p"));
-#if 0
-  chima::Spritesheet sheet("temp/ui.chima");
-  AssetManager::load_sprites_from_sheet(sheet);
-  sprite = AssetManager::find_sprite(NamespacedKey::of("kawa", "nitorin"));
-#endif
+  if (EntityRegistry::stage_count() > 0) {
+    const auto& stage_type = EntityRegistry::get_stage(static_cast<StageId>(0));
+    NullPlayerId player_id;
+    if (EntityRegistry::player_count() > 0) {
+      player_id = static_cast<PlayerId>(0);
+    }
+    const u64 seed = static_cast<u64>(std::chrono::steady_clock::now().time_since_epoch().count());
+    if (player_id && Stage::init_stage(_stage, _script, stage_type, *player_id,
+                                       static_cast<PlayerShotId>(0), Difficulty::Normal, seed)) {
+      kawa_info("Started stage '{}'", stage_type.key().as_view());
+    } else {
+      kawa_error("Failed to start stage");
+      return;
+    }
+  } else {
+    kawa_error("No stages registered!");
+    return;
+  }
 
-  StageViewport vp{};
-  Renderer2D::toggle_playfield(false);
-  const auto kdos_text =
-    fmt::format(R"(
+  _display.set_swap_interval(1);
+  Renderer2D::toggle_playfield(true);
+
+  const auto render_funny = [&] {
+    const auto sprite = AssetManager::find_sprite(NamespacedKey::of("kawa_testmod", "cirno_p"));
+    const auto kdos_text =
+      fmt::format(R"(
   Kappa BIOS v1.0B, A Starry Hakkero Ally
   Copyright (C) XXXX, Kawashiro Inc.
 
@@ -144,23 +183,54 @@ Copyright (C) XXXX, Yamashiro Inc.
   Detecting Storage Mount Point ... {}
   Detecting Module Mount Point  ... {}
 )",
-                _paths.asset_dir.c_str(), _paths.saves_dir.c_str(), _paths.mods_dir.c_str());
+                  _paths.asset_dir.c_str(), _paths.saves_dir.c_str(), _paths.mods_dir.c_str());
+    return [sprite, kdos_text](u32 w, u32 h) {
+      TextDrawOpts text_opts{};
+      text_opts.size = 22;
 
+      SpriteDrawOpts sprite_opts{};
+      sprite_opts.pos.y = 492;
+      sprite_opts.pos.x = w - 192;
+
+      Renderer2D::draw_text(DrawLayer::UiBg, FONT_ID_DEFAULT, kdos_text, text_opts);
+      Renderer2D::draw_sprite(DrawLayer::UiBg, sprite, sprite_opts);
+      text_opts.pos.y = h - 24;
+      Renderer2D::draw_text(DrawLayer::UiBg, FONT_ID_DEFAULT, "Press F4 To Enter Setup",
+                            text_opts);
+    };
+  }();
+
+  static constexpr f64 FIXED_STEP = 1.0 / static_cast<f64>(TICKRATE);
+  static constexpr u32 MAX_CATCHUP_STEPS = 5;
+
+  auto stepper = make_fixed_stepper<FIXED_STEP, MAX_CATCHUP_STEPS>();
   while (!_display.should_close()) {
     _display.poll_events();
+    stepper([&]() {
+      _input.process_input();
+      const auto& input = _input.state();
+
+      if (input.just_pressed(InputAction::Pause)) {
+        _stage->toggle_pause();
+      }
+
+      if (!_stage->is_paused()) {
+        _stage->update(input);
+      }
+    });
 
     const auto [w, h] = _display.fb_size();
-    TextDrawOpts text_opts{};
-    text_opts.size = 22;
+    const auto viewport = [&]() {
+      auto vp = _stage->viewport();
+      if (_stage->type().viewport_pos) {
+        vp.pos = *_stage->type().viewport_pos;
+      }
+      return vp;
+    }();
 
-    SpriteDrawOpts sprite_opts{};
-    sprite_opts.pos.y = 492;
-    sprite_opts.pos.x = w - 192;
-    Renderer2D::begin_frame(w, h, vp);
-    Renderer2D::draw_text(DrawLayer::Ui, FONT_ID_DEFAULT, kdos_text, text_opts);
-    Renderer2D::draw_sprite(DrawLayer::Ui, sprite, sprite_opts);
-    text_opts.pos.y = h - 24;
-    Renderer2D::draw_text(DrawLayer::Ui, FONT_ID_DEFAULT, "Press F4 To Enter Setup", text_opts);
+    Renderer2D::begin_frame(w, h, viewport);
+    render_funny(w, h);
+    _stage->draw();
     Renderer2D::end_frame();
 
     _display.swap_buffers();
@@ -173,9 +243,8 @@ void GameContext::on_fb_resize(i32 width, i32 height) {
   }
 }
 
-void GameContext::on_mouse_button(InputButton button, bool pressed) {
-  KAWA_UNUSED(button);
-  KAWA_UNUSED(pressed);
+void GameContext::on_mouse_button(MouseButton button, bool pressed) {
+  _input.on_mouse_button(button, pressed);
 }
 
 void GameContext::on_cursor_pos(f64 xpos, f64 ypos) {
@@ -188,10 +257,15 @@ void GameContext::on_scroll(f64 yoffset) {
 }
 
 void GameContext::on_key(InputKey key, bool pressed, bool repeat) {
-  KAWA_UNUSED(repeat);
-  if (key == InputKey::KEY_ESCAPE && pressed) {
-    _display.close();
-  }
+  _input.on_key(key, pressed, repeat);
+}
+
+void GameContext::on_gamepad_button(GamepadButton button, bool pressed) {
+  _input.on_gamepad_button(button, pressed);
+}
+
+void GameContext::on_gamepad_axis(GamepadAxis axis, f32 value) {
+  _input.on_gamepad_axis(axis, value);
 }
 
 void GameContext::on_char(u32 codepoint) {

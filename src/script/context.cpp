@@ -1,6 +1,12 @@
 #include "script/context_impl.hpp"
 
+#include "assets/asset_manager.hpp"
+#include "input/input_manager.hpp"
+#include "model/entity_type.hpp"
+#include "model/registry.hpp"
+#include "model/stage_type.hpp"
 #include "package/mod_loader.hpp"
+#include "stage/entities.hpp"
 #include "stage/entity_movement.hpp"
 #include "util/logger.hpp"
 #include "util/rng.hpp"
@@ -129,6 +135,121 @@ Optional<Cmplxf32> LuaContext::parse_cmplx(sol::object obj) {
   return nullopt;
 }
 
+Optional<SpriteOrAnim> LuaContext::parse_sprite_or_anim(sol::object obj) {
+  if (obj.is<LuaSpriteRef>()) {
+    return SpriteOrAnim::of_sprite(obj.as<LuaSpriteRef>().id);
+  }
+  if (obj.is<LuaAnimRef>()) {
+    return SpriteOrAnim::of_anim(obj.as<LuaAnimRef>().id);
+  }
+  if (obj.get_type() == sol::type::number) {
+    return SpriteOrAnim::of_sprite(static_cast<SpriteId>(obj.as<u32>()));
+  }
+  if (obj.get_type() == sol::type::string) {
+    if (auto key = NamespacedKey::parse(obj.as<std::string_view>())) {
+      return SpriteOrAnim::of_sprite(AssetManager::find_sprite(*key));
+    }
+  }
+  return nullopt;
+}
+
+Optional<FontId> LuaContext::parse_font(sol::object obj) {
+  if (obj.is<LuaFontRef>()) {
+    return obj.as<LuaFontRef>().id;
+  }
+  if (obj.get_type() == sol::type::number) {
+    return static_cast<FontId>(obj.as<u32>());
+  }
+  if (obj.get_type() == sol::type::string) {
+    if (auto key = NamespacedKey::parse(obj.as<std::string_view>())) {
+      return AssetManager::find_font(*key);
+    }
+  }
+  return nullopt;
+}
+
+Optional<NamespacedKey> LuaContext::resolve_key(const Stage& stage, std::string_view id) {
+  if (id.find(':') != std::string_view::npos) {
+    return NamespacedKey::parse(id);
+  }
+  return NamespacedKey::resolve(stage.mod_id(), id);
+}
+
+void LuaContext::append_args(sol::variadic_results& out, sol::variadic_args args) {
+  for (int i = 0; i < args.leftover_count(); ++i) {
+    out.push_back(sol::stack::get<sol::object>(args.lua_state(), args.stack_index() + i));
+  }
+}
+
+DrawLayer LuaContext::parse_layer(sol::optional<std::string_view> name) {
+  if (!name) {
+    return DrawLayer::Particle;
+  }
+  if (*name == "bg") {
+    return DrawLayer::Bg;
+  }
+  if (*name == "enemy") {
+    return DrawLayer::Enemy;
+  }
+  if (*name == "player") {
+    return DrawLayer::Player;
+  }
+  if (*name == "bullet") {
+    return DrawLayer::Bullet;
+  }
+  if (*name == "laser") {
+    return DrawLayer::Laser;
+  }
+  if (*name == "overlay") {
+    return DrawLayer::Overlay;
+  }
+  if (*name == "ui_bg") {
+    return DrawLayer::UiBg;
+  }
+  if (*name == "ui") {
+    return DrawLayer::Ui;
+  }
+  return DrawLayer::Particle;
+}
+
+BlendMode LuaContext::parse_blend(sol::optional<std::string_view> name) {
+  if (!name) {
+    return BlendMode::Alpha;
+  }
+  if (*name == "add") {
+    return BlendMode::Add;
+  }
+  if (*name == "multiply") {
+    return BlendMode::Multiply;
+  }
+  return BlendMode::Alpha;
+}
+
+Vec2f32 LuaContext::parse_scale(sol::object obj, Vec2f32 def) {
+  if (!obj.valid() || obj.get_type() == sol::type::nil) {
+    return def;
+  }
+  if (obj.get_type() == sol::type::number) {
+    const f32 value = obj.as<f32>();
+    return {value, value};
+  }
+  return parse_vec2(obj).value_or(def);
+}
+
+Optional<LangKey> LuaContext::parse_lang_key(const NamespacedKey& id, sol::object obj) {
+  if (obj.get_type() != sol::type::string) {
+    return nullopt;
+  }
+  return LangKey::resolve(id.mod_id(), obj.as<std::string_view>());
+}
+
+LangKey LuaContext::lang_key_or(const NamespacedKey& id, sol::object obj) {
+  if (const auto key = parse_lang_key(id, obj)) {
+    return *key;
+  }
+  return LangKey::of(id.mod_id().as_view(), "unknown");
+}
+
 namespace {
 
 u32 pack_rgba(i32 r, i32 g, i32 b, i32 a) {
@@ -173,7 +294,7 @@ u32 pack_hsv(f32 h, f32 s, f32 v, i32 a) {
                    static_cast<i32>(std::round((b + m) * 255.f)), a);
 }
 
-void register_core_api(sol::table api) {
+void register_core_api(sol::table api, LuaContext& ctx) {
   api.set_function("color_rgb", [&](i32 r, i32 g, i32 b, sol::optional<i32> a) -> u32 {
     return pack_rgba(r, g, b, a.value_or(255));
   });
@@ -234,6 +355,9 @@ void register_core_api(sol::table api) {
                    [&](sol::optional<f64> easy, sol::optional<f64> normal, sol::optional<f64> hard,
                        sol::optional<f64> lunatic, sol::optional<f64> extra,
                        sol::optional<f64> phantasm) -> f64 {
+                     if (!ctx.stage()) {
+                       throw sol::error("Unbound stage");
+                     }
                      const auto diffs = to_array<f64>({
                        easy.value_or(0.),
                        normal.value_or(0.),
@@ -242,10 +366,9 @@ void register_core_api(sol::table api) {
                        extra.value_or(0.),
                        phantasm.value_or(0.),
                      });
-                     kawa_todo("Load ctx.stage.difficulty()");
-                     const u32 difficulty = 0;
-                     kawa_assert((size_t)difficulty < diffs.size());
-                     return diffs[difficulty];
+                     const auto diff = ctx.stage()->difficulty();
+                     kawa_assert((size_t)diff < diffs.size());
+                     return diffs[(size_t)diff];
                    });
 
   // clang-format off
@@ -326,6 +449,160 @@ void register_core_api(sol::table api) {
                                   LuaContext::parse_cmplx(attr).value_or(Cmplxf32{0.f}), r,
                                   exp.value_or(1.f));
   });
+
+  api.new_usertype<LuaSpriteRef>("Sprite", sol::no_constructor);
+  api.new_usertype<LuaAnimRef>("Anim", sol::no_constructor);
+  api.new_usertype<LuaFontRef>("Font", sol::no_constructor);
+
+  // clang-format off
+  api.new_usertype<LuaStage>("Stage",
+    sol::no_constructor,
+    "width",             sol::property(&LuaStage::width),
+    "height",            sol::property(&LuaStage::height),
+    "center",            sol::property(&LuaStage::center),
+    "ticks",             sol::property(&LuaStage::ticks),
+    "difficulty",        sol::property([](const LuaStage& s) { return (u8)s.difficulty(); }),
+    "viewport",          sol::property(&LuaStage::viewport),
+    "events",            sol::property(&LuaStage::events),
+    "bounds",            &LuaStage::bounds,
+    "in_bounds",         &LuaStage::in_bounds,
+    "shake",             &LuaStage::shake,
+    "clear_hazards",     &LuaStage::clear_hazards,
+    "bookmark",          &LuaStage::bookmark,
+    "show_title",        &LuaStage::show_title,
+    "finish",            &LuaStage::finish,
+    "clear_lasers",      &LuaStage::clear_lasers,
+    "clear_projs",       &LuaStage::clear_projs,
+    "nearest_enemy",     &LuaStage::nearest_enemy,
+    "enemies_in_radius", &LuaStage::enemies_in_radius,
+    "get_boss",          &LuaStage::get_boss,
+    "collect_all_items", &LuaStage::collect_all_items,
+    "spawn_enemy",       &LuaStage::spawn_enemy,
+    "spawn_proj",        &LuaStage::spawn_proj,
+    "spawn_proj_n",      &LuaStage::spawn_proj_n,
+    "spawn_shot",        &LuaStage::spawn_shot,
+    "spawn_shot_n",      &LuaStage::spawn_shot_n,
+    "spawn_item",        &LuaStage::spawn_item,
+    "spawn_items",       &LuaStage::spawn_items,
+    "spawn_particle",    &LuaStage::spawn_particle,
+    "spawn_particle_n",  &LuaStage::spawn_particle_n,
+    "spawn_sprite",      &LuaStage::spawn_sprite,
+    "spawn_text",        &LuaStage::spawn_text
+  );
+
+  api.new_usertype<LuaPlayer>("Player",
+    sol::no_constructor,
+    "pos",          sol::property(&LuaPlayer::pos, &LuaPlayer::set_pos),
+    "vel",          sol::property(&LuaPlayer::vel),
+    "focus_delta",  sol::property(&LuaPlayer::focus_delta),
+    "is_focused",   sol::property(&LuaPlayer::is_focused),
+    "is_shooting",  sol::property(&LuaPlayer::is_shooting),
+    "is_bombing",   sol::property(&LuaPlayer::is_bombing),
+    "lives",        sol::property(&LuaPlayer::lives),
+    "bombs",        sol::property(&LuaPlayer::bombs),
+    "power",        sol::property(&LuaPlayer::power),
+    "score",        sol::property(&LuaPlayer::score),
+    "graze",        sol::property(&LuaPlayer::graze),
+    "invuln_ticks", sol::property(&LuaPlayer::invuln_ticks),
+    "events",       sol::property(&LuaPlayer::events),
+    "set_invuln",   &LuaPlayer::set_invuln,
+    "add_score",    &LuaPlayer::add_score,
+    "add_power",    &LuaPlayer::add_power,
+    "is_alive",     &LuaPlayer::is_alive
+  );
+  api.set_function("current_stage",  &LuaStage::current_stage);
+  api.set_function("current_player", &LuaPlayer::current_player);
+
+
+  api.new_usertype<LuaEnemy>("Enemy",
+    sol::no_constructor,
+    sol::base_classes, sol::bases<LuaEntity>(),
+    "pos",          sol::property(&LuaEnemy::pos, &LuaEnemy::set_pos),
+    "hp",           sol::property(&LuaEnemy::hp, &LuaEnemy::set_hp),
+    "max_hp",       sol::property(&LuaEnemy::max_hp),
+    "events",       sol::property(&LuaEnemy::events),
+    "set_sprite",   &LuaEnemy::set_sprite,
+    "set_movement", &LuaEnemy::set_movement,
+    "kill",         &LuaEnemy::kill,
+    "is_alive",     &LuaEnemy::is_alive
+  );
+
+  api.new_usertype<LuaProjectile>("Projectile",
+    sol::no_constructor,
+    sol::base_classes, sol::bases<LuaEntity>(),
+    "pos",          sol::property(&LuaProjectile::pos, &LuaProjectile::set_pos),
+    "scale",        sol::property(&LuaProjectile::scale, &LuaProjectile::set_scale),
+    "rot",          sol::property(&LuaProjectile::rot, &LuaProjectile::set_rot),
+    "ang_speed",    sol::property(&LuaProjectile::ang_speed, &LuaProjectile::set_ang_speed),
+    "color",        sol::property(&LuaProjectile::color, &LuaProjectile::set_color),
+    "age",          sol::property(&LuaProjectile::age),
+    "events",       sol::property(&LuaProjectile::events),
+    "set_sprite",   &LuaProjectile::set_sprite,
+    "set_movement", &LuaProjectile::set_movement,
+    "clear",        &LuaProjectile::clear,
+    "kill",         &LuaProjectile::kill,
+    "is_alive",     &LuaProjectile::is_alive
+  );
+
+  api.new_usertype<LuaItem>("Item",
+    sol::no_constructor,
+    sol::base_classes, sol::bases<LuaEntity>(),
+    "pos",              sol::property(&LuaItem::pos, &LuaItem::set_pos),
+    "scale",            sol::property(&LuaItem::scale, &LuaItem::set_scale),
+    "color",            sol::property(&LuaItem::color, &LuaItem::set_color),
+    "auto_collect",     sol::property(&LuaItem::auto_collect, &LuaItem::set_auto_collect),
+    "events",           sol::property(&LuaItem::events),
+    "set_sprite",       &LuaItem::set_sprite,
+    "set_movement",     &LuaItem::set_movement,
+    "magnet_to_player", &LuaItem::magnet_to_player,
+    "kill",             &LuaItem::kill,
+    "is_alive",         &LuaItem::is_alive
+  );
+
+  api.new_usertype<LuaVisualSprite>("VisualSprite",
+    sol::no_constructor,
+    sol::base_classes, sol::bases<LuaEntity>(),
+    "pos",          sol::property(&LuaVisualSprite::pos, &LuaVisualSprite::set_pos),
+    "scale",        sol::property(&LuaVisualSprite::scale, &LuaVisualSprite::set_scale),
+    "rot",          sol::property(&LuaVisualSprite::rot, &LuaVisualSprite::set_rot),
+    "ang_speed",    sol::property(&LuaVisualSprite::ang_speed, &LuaVisualSprite::set_ang_speed),
+    "color",        sol::property(&LuaVisualSprite::color, &LuaVisualSprite::set_color),
+    "alpha",        sol::property(&LuaVisualSprite::alpha, &LuaVisualSprite::set_alpha),
+    "visible",      sol::property(&LuaVisualSprite::visible, &LuaVisualSprite::set_visible),
+    "events",       sol::property(&LuaVisualSprite::events),
+    "set_sprite",   &LuaVisualSprite::set_sprite,
+    "set_movement", &LuaVisualSprite::set_movement,
+    "show",         &LuaVisualSprite::show,
+    "hide",         &LuaVisualSprite::hide,
+    "kill",         &LuaVisualSprite::kill,
+    "is_alive",     &LuaVisualSprite::is_alive
+  );
+
+  api.new_usertype<LuaVisualText>(
+    "VisualText",
+    sol::no_constructor,
+    sol::base_classes, sol::bases<LuaEntity>(),
+    "text",     sol::property(&LuaVisualText::text, &LuaVisualText::set_text),
+    "pos",      sol::property(&LuaVisualText::pos, &LuaVisualText::set_pos),
+    "scale",    sol::property(&LuaVisualText::scale, &LuaVisualText::set_scale),
+    "rot",      sol::property(&LuaVisualText::rot, &LuaVisualText::set_rot),
+    "color",    sol::property(&LuaVisualText::color, &LuaVisualText::set_color),
+    "alpha",    sol::property(&LuaVisualText::alpha, &LuaVisualText::set_alpha),
+    "visible",  sol::property(&LuaVisualText::visible, &LuaVisualText::set_visible),
+    "events",   sol::property(&LuaVisualText::events),
+    "set_text", &LuaVisualText::set_text,
+    "show",     &LuaVisualText::show,
+    "hide",     &LuaVisualText::hide,
+    "kill",     &LuaVisualText::kill,
+    "is_alive", &LuaVisualText::is_alive
+  );
+
+  // this one is used by task_bind
+  api.new_usertype<LuaEntity>("__Entity",
+    sol::no_constructor,
+    "is_alive", &LuaEntity::is_alive
+  );
+  // clang-format on
 }
 
 Optional<std::string> call_str_fmt(sol::this_state s, std::string_view str,
@@ -427,15 +704,109 @@ auto make_translate_wrapper(LuaContext& ctx, const ModId& mod_id) {
   };
 }
 
+template<typename T, auto finder>
+auto asset_finder(const ModId& mod_id) {
+  return [mod_id = mod_id](std::string_view id) -> T {
+    if (const auto parsed = NamespacedKey::parse(id)) {
+      return T{finder(*parsed)};
+    }
+    if (const auto resolved = NamespacedKey::resolve(mod_id, id)) {
+      return T{finder(*resolved)};
+    }
+    return T{};
+  };
+}
+
 sol::environment make_env(LuaContext& ctx, const sol::global_table& globals, const ModId& mod_id,
-                          ZZIP_DIR* archive) {
+                          ZZIP_DIR* archive, Vec<RegistrationEntry>& regs) {
   kawa_assert(archive);
 
   sol::environment env(ctx.lua(), sol::create, globals);
   env["_G"] = env;
   env.set_function("mod_id", [mod_id = mod_id]() -> std::string_view { return mod_id.as_view(); });
 
-  sol::table api = env["kawa"];
+  sol::table api = ctx.lua().create_table();
+  sol::table api_mt = ctx.lua().create_table();
+  api_mt["__index"] = globals["kawa"];
+  api[sol::metatable_key] = api_mt;
+  env["kawa"] = api;
+  api.set_function("mod_id", [mod_id = mod_id]() -> std::string_view { return mod_id.as_view(); });
+
+  api.set_function("find_sprite", asset_finder<LuaSpriteRef, AssetManager::find_sprite>(mod_id));
+  api.set_function("find_anim", asset_finder<LuaAnimRef, AssetManager::find_anim>(mod_id));
+  api.set_function("find_font", asset_finder<LuaFontRef, AssetManager::find_font>(mod_id));
+
+  // TODO: audio
+  api.set_function("bgm_play", [](sol::object) {});
+  api.set_function("bgm_stop", []() {});
+  api.set_function("sfx_play", [](sol::object) {});
+  api.set_function("sfx_stop", []() {});
+
+  api.set_function("register_player",
+                   [&regs, mod_id = mod_id](std::string_view id, sol::table args) {
+                     const auto key = NamespacedKey::resolve(mod_id, id);
+                     if (!key) {
+                       throw sol::error("Invalid player id");
+                     }
+                     regs.emplace_back(RegistrationEntry::TYPE_PLAYER, *key, args);
+                   });
+  api.set_function("register_enemy",
+                   [&regs, mod_id = mod_id](std::string_view id, sol::table args) {
+                     const auto key = NamespacedKey::resolve(mod_id, id);
+                     if (!key) {
+                       throw sol::error("Invalid enemy id");
+                     }
+                     regs.emplace_back(RegistrationEntry::TYPE_ENEMY, *key, args);
+                   });
+  api.set_function("register_item",
+                   [&regs, mod_id = mod_id](std::string_view id, sol::table args) {
+                     const auto key = NamespacedKey::resolve(mod_id, id);
+                     if (!key) {
+                       throw sol::error("Invalid item id");
+                     }
+                     regs.emplace_back(RegistrationEntry::TYPE_ITEM, *key, args);
+                   });
+  api.set_function("register_stage",
+                   [&regs, mod_id = mod_id](std::string_view id, sol::table args) {
+                     const auto key = NamespacedKey::resolve(mod_id, id);
+                     if (!key) {
+                       throw sol::error("Invalid stage id");
+                     }
+                     regs.emplace_back(RegistrationEntry::TYPE_STAGE, *key, args);
+                   });
+  api.set_function("register_story",
+                   [&regs, mod_id = mod_id](std::string_view id, sol::table args) {
+                     const auto key = NamespacedKey::resolve(mod_id, id);
+                     if (!key) {
+                       throw sol::error("Invalid story id");
+                     }
+                     regs.emplace_back(RegistrationEntry::TYPE_STORY, *key, args);
+                   });
+  api.set_function("register_boss",
+                   [&regs, mod_id = mod_id](std::string_view id, sol::table args) {
+                     const auto key = NamespacedKey::resolve(mod_id, id);
+                     if (!key) {
+                       throw sol::error("Invalid boss id");
+                     }
+                     regs.emplace_back(RegistrationEntry::TYPE_BOSS, *key, args);
+                   });
+  api.set_function("register_spellcard",
+                   [&regs, mod_id = mod_id](std::string_view id, sol::table args) {
+                     const auto key = NamespacedKey::resolve(mod_id, id);
+                     if (!key) {
+                       throw sol::error("Invalid spellcard id");
+                     }
+                     regs.emplace_back(RegistrationEntry::TYPE_SPELLCARD, *key, args);
+                   });
+  api.set_function("register_multiboss",
+                   [&regs, mod_id = mod_id](std::string_view id, sol::table args) {
+                     const auto key = NamespacedKey::resolve(mod_id, id);
+                     if (!key) {
+                       throw sol::error("Invalid boss id");
+                     }
+                     regs.emplace_back(RegistrationEntry::TYPE_BOSS, *key, args);
+                   });
+
   api.set_function("log_verbose", make_logger<LogLevel::Verbose>(mod_id));
   api.set_function("log_info", make_logger<LogLevel::Info>(mod_id));
   api.set_function("log_debug", make_logger<LogLevel::Debug>(mod_id));
@@ -471,6 +842,24 @@ sol::environment make_env(LuaContext& ctx, const sol::global_table& globals, con
   return env;
 }
 
+void clean_env(sol::environment env) {
+  const auto register_error = [](std::string_view id, sol::table args) {
+    KAWA_UNUSED(id);
+    KAWA_UNUSED(args);
+    throw sol::error("You can't register entities after stage initialization");
+  };
+  // we need to replace every register_* function otherwise we would have a dangling pointer
+  sol::table api = env["kawa"];
+  api.set_function("register_player", register_error);
+  api.set_function("register_enemy", register_error);
+  api.set_function("register_item", register_error);
+  api.set_function("register_story", register_error);
+  api.set_function("register_stage", register_error);
+  api.set_function("register_boss", register_error);
+  api.set_function("register_multiboss", register_error);
+  api.set_function("register_spellcard", register_error);
+}
+
 } // namespace
 
 LuaContext::LuaContext(LangStore& lang, SaveStore& save) :
@@ -480,7 +869,7 @@ LuaContext::LuaContext(LangStore& lang, SaveStore& save) :
   _tasks.init(_lua.lua_state());
 }
 
-void LuaContext::init_stage(PlayerEntity& player, Stage& stage, u64 rng_seed) {
+void LuaContext::init_stage(PlayerState& player, Stage& stage, u64 rng_seed) {
   _player = &player;
   _stage = &stage;
   _rng.set_seed(rng_seed);
@@ -502,27 +891,21 @@ u32 ScriptContext::init(LangStore& lang, SaveStore& saves, Span<const ModManifes
 
   // lua apis
   auto api = _ctx->lua().create_named_table("kawa");
-  register_core_api(api);
+  register_core_api(api, *_ctx);
   LuaContext::register_task_api(*_ctx);
-  LuaContext::register_player_api(*_ctx);
-  LuaContext::register_boss_api(*_ctx);
-  LuaContext::register_item_api(*_ctx);
-  LuaContext::register_laser_api(*_ctx);
-  LuaContext::register_enemy_api(*_ctx);
-  LuaContext::register_projectile_api(*_ctx);
-  LuaContext::register_stage_api(*_ctx);
   LuaContext::register_draw_api(*_ctx);
   api["__ctx"] = static_cast<void*>(_ctx.get()); // for apis that can't access the LuaContext
 
   // set mod specific environments
+  Vec<RegistrationEntry> regs;
   auto globals = _ctx->lua().globals();
   u32 count = 0;
   for (const auto& mod : mods) {
     auto file = open_zip_file(mod.archive.get(), mod.entrypoint.c_str());
     kawa_assert(file); // the package loader should have checked that the entrypoint exists
 
-    auto [it, _] =
-      _ctx->_envs.insert_or_assign(mod.id, make_env(*_ctx, globals, mod.id, mod.archive.get()));
+    auto [it, _] = _ctx->_envs.insert_or_assign(
+      mod.id, make_env(*_ctx, globals, mod.id, mod.archive.get(), regs));
     LuaZipReader reader(file->get());
     const auto cname = fmt::format("@:{}", mod.entrypoint.c_str());
     auto entrypoint = reader.read_file(_ctx->lua(), cname);
@@ -543,7 +926,45 @@ u32 ScriptContext::init(LangStore& lang, SaveStore& saves, Span<const ModManifes
       errored.push_back(mod.id);
       continue;
     }
+    clean_env(it->second);
+    kawa_debug("Mod '{}' registered successfully", mod.id.as_view());
     ++count;
+  }
+
+  // register entity types in the same order as the enum declaration
+  // this is important, sometimes entity registration depends on existing entity ids
+  // spellcards depend on boss ids, stages depend on player ids, stories depend on stage ids...
+  std::sort(regs.begin(), regs.end(),
+            [](const RegistrationEntry& a, const RegistrationEntry& b) -> bool {
+              return (u32)a.type < (u32)b.type;
+            });
+  for (const auto& [type, id, args] : regs) {
+    switch (type) {
+      case RegistrationEntry::TYPE_ENEMY: {
+        LuaContext::register_enemy(id, args);
+      } break;
+      case RegistrationEntry::TYPE_ITEM: {
+        LuaContext::register_item(id, args);
+      } break;
+      case RegistrationEntry::TYPE_LASER: {
+        LuaContext::register_laser(id, args);
+      } break;
+      case RegistrationEntry::TYPE_BOSS: {
+        LuaContext::register_boss(id, args);
+      } break;
+      case RegistrationEntry::TYPE_PLAYER: {
+        LuaContext::register_player(id, args);
+      } break;
+      case RegistrationEntry::TYPE_SPELLCARD: {
+        LuaContext::register_spell(id, args);
+      } break;
+      case RegistrationEntry::TYPE_STAGE: {
+        LuaContext::register_stage(id, args);
+      } break;
+      case RegistrationEntry::TYPE_STORY: {
+        LuaContext::register_story(id, args);
+      } break;
+    }
   }
   return count;
 }
@@ -552,11 +973,103 @@ void ScriptContext::reset() {
   _ctx.reset();
 }
 
-void ScriptContext::on_stage_load(Stage& stage) {
-  KAWA_UNUSED(stage);
+void ScriptContext::on_stage_load(Stage& stage, u64 seed) {
   kawa_assert(_ctx);
-  // make sure to clear the previous stage tasks
+  _ctx->init_stage(stage.player(), stage, seed);
+
+  if (const auto& setup = stage.player().shot().setup_task) {
+    sol::variadic_results args;
+    args.push_back(sol::make_object(_ctx->lua(), LuaPlayer{stage}));
+    args.push_back(sol::make_object(_ctx->lua(), LuaStage{stage}));
+    _ctx->tasks().spawn_immediate(setup->func(), args);
+  }
+
+  sol::variadic_results args;
+  args.push_back(sol::make_object(_ctx->lua(), LuaStage{stage}));
+  _ctx->tasks().spawn_immediate(stage.type().timeline(), args);
+}
+
+void ScriptContext::on_stage_unload(Stage& stage) {
+  kawa_assert(_ctx);
+  kawa_assert(_ctx->stage() == &stage);
   _ctx->tasks().clear();
+  _ctx->_stage = nullptr;
+  _ctx->_player = nullptr;
+}
+
+void ScriptContext::on_player_tick(Stage& stage, const InputState& input) {
+  kawa_assert(_ctx);
+  auto& player = stage.player();
+  auto& tasks = _ctx->tasks();
+  const auto lua = _ctx->lua();
+
+  if (player.shot_task && !tasks.task_alive(*player.shot_task)) {
+    player.shot_task.reset();
+  }
+  if (player.bomb_task && !tasks.task_alive(*player.bomb_task)) {
+    player.bomb_task.reset();
+    player.is_bombing = false;
+  }
+
+  if (!player.alive) {
+    if (player.shot_task) {
+      tasks.cancel_task(*player.shot_task);
+      player.shot_task.reset();
+    }
+    player.is_shooting = false;
+    return;
+  }
+
+  if (player.is_shooting) {
+    tasks.signal_event(player.events().shoot);
+    if (!player.shot_task) {
+      sol::variadic_results args;
+      args.push_back(sol::make_object(lua, LuaPlayer{stage}));
+      args.push_back(sol::make_object(lua, LuaStage{stage}));
+      player.shot_task = tasks.spawn_immediate(player.shot().shot_task(), args);
+    }
+  } else if (player.shot_task) {
+    tasks.cancel_task(*player.shot_task);
+    player.shot_task.reset();
+  }
+
+  if (input.just_pressed(InputAction::Bomb) && !player.is_bombing && player.bombs > 0) {
+    player.deathbomb_ticks = 0;
+    --player.bombs;
+    player.is_bombing = true;
+    player.invuln_ticks = std::max(player.invuln_ticks, player.bomb_duration);
+    tasks.signal_event(player.events().bomb_used);
+    stage.signal_player_bomb();
+    sol::variadic_results args;
+    args.push_back(sol::make_object(lua, LuaPlayer{stage}));
+    args.push_back(sol::make_object(lua, LuaStage{stage}));
+    player.bomb_task = tasks.spawn_immediate(player.shot().bomb_task(), args);
+  }
+}
+
+void ScriptContext::on_item_collect(Stage& stage, const EntityHandle& item_handle, f32 value) {
+  kawa_assert(_ctx);
+  const auto h = item_handle.to_typed<EntityKind::Item>();
+  kawa_assert(h);
+  auto* item = stage.item(*h);
+  kawa_assert(item);
+  auto& player = stage.player();
+  auto& tasks = _ctx->tasks();
+  const auto lua = _ctx->lua();
+  const auto& item_type = item->type();
+
+  if (item_type.on_collect) {
+    auto result = item_type.on_collect->func()(LuaItem{stage, *h}, LuaPlayer{stage}, value);
+    if (!result.valid()) {
+      sol::error err = result;
+      kawa_error("Item on_collect failed: {}", err.what());
+    }
+  }
+
+  sol::variadic_results args;
+  args.push_back(sol::make_object(lua, std::string(item_type.key().as_view())));
+  args.push_back(sol::make_object(lua, value));
+  tasks.signal_event(player.events().item_collected, args);
 }
 
 TaskManager& ScriptContext::tasks() {

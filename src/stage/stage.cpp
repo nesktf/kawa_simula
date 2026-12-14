@@ -38,6 +38,7 @@ bool Stage::init_stage(Optional<Stage>& stage, ScriptContext& script, const Stag
   evs.resume = tasks.create_event();
 
   auto& stg = stage.emplace(create_t(), script, type.id(), difficulty, std::move(evs));
+  stg._seed = seed;
 
   stg._playfield_size = type.playfield_size;
   stg._viewport.playfield_size = stg._playfield_size;
@@ -64,7 +65,7 @@ Stage::~Stage() {
 }
 
 void Stage::update(const InputState& input) {
-  if (paused) {
+  if (_paused) {
     return;
   }
 
@@ -317,7 +318,8 @@ void Stage::update(const InputState& input) {
   }();
 
   // flush entities
-  for (const auto [handle, cleared] : _pending_removals) {
+  for (size_t i = 0; i < _pending_removals.size(); ++i) {
+    const auto [handle, cleared] = _pending_removals[i];
     tasks().cancel_bound_tasks(handle);
     switch (handle.kind()) {
       case EntityKind::Enemy: {
@@ -512,7 +514,7 @@ void Stage::kill_enemy_projectile(EnemyProjectileHandle handle) {
     return;
   }
   projectile->dead = true;
-  _pending_removals.emplace_back(handle, true);
+  _pending_removals.emplace_back(handle, false);
 }
 
 void Stage::clear_projectiles(const Optional<Vec2f32>& pos, f32 radius, bool to_items,
@@ -522,7 +524,7 @@ void Stage::clear_projectiles(const Optional<Vec2f32>& pos, f32 radius, bool to_
     if (proj.dead || (!force && !proj.can_clear())) {
       return;
     }
-    if (pos && ran::length2(proj.pos - *pos) <= radius * radius) {
+    if (!pos || ran::length2(proj.pos - *pos) <= radius * radius) {
       _remove_cache.emplace_back(make_entity_handle<EntityKind::EnemyProjectile>(h));
     }
   });
@@ -626,8 +628,48 @@ bool Stage::entity_alive(EntityHandle handle) const noexcept {
   return false;
 }
 
-TaskManager& Stage::tasks() noexcept {
+const StageType& Stage::type() const noexcept {
+  return EntityRegistry::get_stage(_type);
+}
+
+ModId Stage::mod_id() const noexcept {
+  return type().key().mod_id();
+}
+
+TaskManager& Stage::tasks() const noexcept {
   return _script->tasks();
+}
+
+void Stage::toggle_pause() {
+  _paused = !_paused;
+  tasks().signal_event(_paused ? _events.pause : _events.resume);
+}
+
+Optional<EnemyHandle> Stage::nearest_enemy(const Vec2f32& pos, f32 max_dist) const {
+  Optional<EnemyHandle> best;
+  f32 best_dist = max_dist * max_dist;
+  _enemies.for_each([&](const Enemy& enemy, FreelistHandle h) {
+    if (enemy.dead) {
+      return;
+    }
+    const f32 dist = ran::length2(enemy.pos - pos);
+    if (dist <= best_dist) {
+      best_dist = dist;
+      best = make_entity_handle<EntityKind::Enemy>(h);
+    }
+  });
+  return best;
+}
+
+Vec<EnemyHandle> Stage::enemies_in_radius(const Vec2f32& pos, f32 radius) const {
+  Vec<EnemyHandle> result;
+  const f32 r2 = radius * radius;
+  _enemies.for_each([&](const Enemy& enemy, FreelistHandle h) {
+    if (!enemy.dead && ran::length2(enemy.pos - pos) <= r2) {
+      result.emplace_back(make_entity_handle<EntityKind::Enemy>(h));
+    }
+  });
+  return result;
 }
 
 } // namespace kawa

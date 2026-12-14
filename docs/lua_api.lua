@@ -572,21 +572,16 @@ function StageViewport:reset(ticks, easing) end
 ---@field practice_setup? fun(stage: Stage, spell_id: string) bg setup for Spell Practice
 local StageRegisterArgs = {}
 
----@class StageHandle
----@field id string namespaced stage ID
-local StageHandle = {}
-
 ---@param id string
 ---@param args StageRegisterArgs
----@return StageHandle
 function kawa.register_stage(id, args) end
 
 ---@class StoryRegisterArgs
 ---@field name string lang key
 ---@field desc? string lang key
----@field stages (string | StageHandle)[] ordered list of stages
----@field extra? string | StageHandle Extra stage
----@field phantom? string | StageHandle Phantom stage
+---@field stages string[] ordered list of stage IDs
+---@field extra? string Extra stage ID
+---@field phantom? string Phantom stage ID
 local StoryRegisterArgs = {}
 
 ---@param id string
@@ -1169,10 +1164,6 @@ local BossSpellArgs = {}
 ---@field failed boolean if the player died during the spell
 local BossSpell = {}
 
----@class BossSpellHandle
----@field id string namespaced spellcard ID
-local BossSpellHandle = {}
-
 ---@class BossArgs
 ---@field name string lang key
 ---@field desc? string lang key
@@ -1247,7 +1238,7 @@ function MultiBoss:unit(id_or_idx) end
 function MultiBoss:enqueue_nonspell(args) end
 
 ---enqueue a spellcard attack
----@param id BossSpellHandle | string
+---@param id string spellcard ID
 ---@return BossSpell
 function MultiBoss:enqueue_spell(id) end
 
@@ -1285,7 +1276,7 @@ local Boss = {}
 function Boss:enqueue_nonspell(args) end
 
 ---enqueue a spellcard attack
----@param id BossSpellHandle | string
+---@param id string spellcard ID
 ---@return BossSpell
 function Boss:enqueue_spell(id) end
 
@@ -1329,7 +1320,6 @@ function kawa.register_multiboss(id, args) end
 ---register a boss spellcard
 ---@param id string
 ---@param args BossSpellArgs
----@return BossSpellHandle
 function kawa.register_spellcard(id, args) end
 
 ---spawn a registered boss on the stage
@@ -1611,6 +1601,7 @@ function kawa.sfx_stop_all() end
 ---| "laser"     -- lasers
 ---| "particle"  -- VFX particles (default for particles)
 ---| "overlay"   -- above gameplay, below dialog/HUD
+---| "ui_bg"     -- screen-space UI background, behind the stage viewport
 ---| "ui"        -- HUD / dialog layer
 
 ---@alias TextAlign "left" | "center" | "right"

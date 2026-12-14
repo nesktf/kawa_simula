@@ -51,7 +51,7 @@ local function spell_task(boss, atk)
   end
 end
 
-local fantasy_seal = kawa.register_spellcard("reimu_fantasy_seal", {
+kawa.register_spellcard("reimu_fantasy_seal", {
   boss = "reimu",
   stage = "test_stage",
   hp = function()
@@ -91,6 +91,6 @@ kawa.register_boss("reimu", {
         end
       end,
     }
-    boss:enqueue_spell(fantasy_seal)
+    boss:enqueue_spell("reimu_fantasy_seal")
   end,
 })

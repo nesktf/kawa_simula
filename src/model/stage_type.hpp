@@ -33,7 +33,7 @@ public:
 
   LangKeyView name_key() const noexcept { return _name_key; }
 
-  const LuaFuncRef& timeline() const { return _timeline; }
+  sol::protected_function timeline() const;
 
 public:
   StageId _id;

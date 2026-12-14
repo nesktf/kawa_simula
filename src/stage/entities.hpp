@@ -32,16 +32,13 @@ enum class EntityKind : u8 {
 
 template<EntityKind Tag>
 class TypedHandle {
-private:
+public:
   struct create_t {};
 
-  template<EntityKind>
-  friend TypedHandle make_entity_handle(FreelistHandle h);
-
-  friend EntityHandle;
-
 public:
-  constexpr TypedHandle(create_t, FreelistHandle handle) noexcept : _handle(handle) {}
+  TypedHandle(create_t, FreelistHandle handle) noexcept : _handle(handle) {
+    kawa_assert(handle != FREELIST_HANDLE_NONE);
+  }
 
 public:
   constexpr FreelistHandle value() const noexcept { return _handle; }
@@ -57,7 +54,7 @@ private:
 template<EntityKind Tag>
 TypedHandle<Tag> make_entity_handle(FreelistHandle h) {
   kawa_assert(h != FREELIST_HANDLE_NONE);
-  return {TypedHandle<Tag>::create_t(), h};
+  return {typename TypedHandle<Tag>::create_t{}, h};
 }
 
 KAWA_DEFINE_ENTITY_HANDLE(Enemy);
@@ -78,8 +75,9 @@ public:
 public:
   template<EntityKind Tag>
   constexpr Optional<TypedHandle<Tag>> to_typed() const noexcept {
-    return _tag == Tag ? Optional<TypedHandle<Tag>>{in_place, TypedHandle<Tag>::create_t(), _value}
-                       : Optional<TypedHandle<Tag>>{};
+    return _tag == Tag
+           ? Optional<TypedHandle<Tag>>{in_place, typename TypedHandle<Tag>::create_t(), _value}
+           : Optional<TypedHandle<Tag>>{};
   }
 
 public:
@@ -221,6 +219,8 @@ public:
   EventHandle cleared_event() const noexcept { return _cleared; }
 
   DrawLayer layer() const noexcept { return _layer; }
+
+  void set_layer(DrawLayer layer) noexcept { _layer = layer; }
 
   bool is_from_player() const noexcept { return _layer == DrawLayer::Player; }
 

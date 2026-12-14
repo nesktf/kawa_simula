@@ -69,6 +69,9 @@ EnemyHandle Enemy::spawn(container_type& cont, TaskManager& tasks, const EnemyTy
                          const Vec2f32& pos) {
   const auto killed = tasks.create_event();
   const auto h = cont.emplace(create_t(), type.id(), killed, pos);
+  auto& enemy = *cont.get(h);
+  enemy.sprite = type.sprite();
+  enemy.max_hp = enemy.hp;
   return make_entity_handle<EntityKind::Enemy>(h);
 }
 
@@ -101,9 +104,13 @@ Item::Item(create_t, ItemId type, EventHandle collected, EventHandle killed, con
 
 ItemHandle Item::spawn(container_type& cont, TaskManager& tasks, const ItemType& type,
                        const Vec2f32& pos) {
-  const auto killed = tasks.create_event();
   const auto collected = tasks.create_event();
-  const auto h = cont.emplace(create_t(), type.id(), killed, collected, pos);
+  const auto killed = tasks.create_event();
+  const auto h = cont.emplace(create_t(), type.id(), collected, killed, pos);
+  auto& item = *cont.get(h);
+  item.sprite = type.sprite();
+  item.hitbox = type.hitbox;
+  item.auto_collect = type.auto_collect;
   return make_entity_handle<EntityKind::Item>(h);
 }
 
@@ -151,6 +158,9 @@ void PlayerState::init(TaskManager& tasks, const PlayerType& type, PlayerShotId 
   _type = type.id();
   kawa_assert((size_t)shot < type.shots().size()); // delegate this to the stage
   _shot = shot;
+  stats = type.shots()[shot].stats_override.value_or(type.stats);
+  deathbomb_window = stats.deathbomb_ticks;
+  bomb_duration = type.shots()[shot].bomb_duration;
   this->pos = pos;
 }
 

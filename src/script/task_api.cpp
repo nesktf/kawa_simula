@@ -142,7 +142,14 @@ const char* LuaTask::status() const {
 }
 
 sol::object LuaTask::bind(sol::object entity) const {
-  kawa_warn("Task:bind not implemented");
+  if (!entity.is<LuaEntity>()) {
+    throw sol::error("Task:bind expects an entity");
+  }
+  auto& base = entity.as<LuaEntity&>();
+  if (!is_alive()) {
+    throw sol::error("Task:bind called on a dead task");
+  }
+  _manager->bind_entity(_handle, base.handle());
   return entity;
 }
 
@@ -314,9 +321,14 @@ void LuaContext::register_task_api(LuaContext& ctx) {
 
   api.set_function("task_bind", [&ctx](sol::object entity) -> sol::object {
     auto& manager = ctx.tasks();
-    if (auto curr = manager.current_task()) {
-      kawa_warn("Task:bind not implemented");
+    const auto current = manager.current_task();
+    if (!current) {
+      throw sol::error("kawa.task_bind called outside of a task");
     }
+    if (!entity.is<LuaEntity>()) {
+      throw sol::error("kawa.task_bind expects an entity");
+    }
+    manager.bind_entity(*current, entity.as<LuaEntity&>().handle());
     return entity;
   });
 

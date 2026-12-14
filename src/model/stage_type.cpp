@@ -2,6 +2,8 @@
 
 #include "model/registry.hpp"
 
+#include <sol/sol.hpp>
+
 namespace kawa {
 
 StageType::StageType(create_t, StageId id, const NamespacedKey& key, LangKeyView name_key,
@@ -33,6 +35,10 @@ bool StoryType::add_stage(const NamespacedKey& key) {
     return false;
   }
   return _stage_keys.try_push_back(key) != nullptr;
+}
+
+sol::protected_function StageType::timeline() const {
+  return _timeline.func();
 }
 
 } // namespace kawa
