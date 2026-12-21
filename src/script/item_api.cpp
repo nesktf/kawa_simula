@@ -14,7 +14,7 @@ namespace kawa {
 LuaItem::LuaItem(Stage& stage, ItemHandle handle) noexcept : LuaEntity(stage, handle) {}
 
 Item& LuaItem::_get() const {
-  auto* item = _stage->item(*_handle.to_typed<EntityKind::Item>());
+  auto* item = _stage->entity_at(*_handle.to_typed<EntityKind::Item>());
   if (!item) {
     throw sol::error("Item is not alive");
   }
@@ -72,7 +72,7 @@ void LuaItem::magnet_to_player(sol::optional<f64> speed) const {
 }
 
 void LuaItem::kill() const {
-  _stage->kill_item(*_handle.to_typed<EntityKind::Item>());
+  _stage->kill_entity(*_handle.to_typed<EntityKind::Item>());
 }
 
 LuaItem LuaStage::spawn_item(sol::string_view id, sol::object pos_obj,

@@ -32,13 +32,65 @@ public:
     bool cleared;
   };
 
-public:
-  static bool init_stage(Optional<Stage>& stage, ScriptContext& script, const StageType& type,
-                         PlayerId player, PlayerShotId player_shot, Difficulty difficulty,
-                         u64 seed);
+  class EntityState {
+  public:
+    template<EntityKind Kind>
+    const Freelist<EntityMapper_t<Kind>>& get_list() const noexcept {
+      if constexpr (Kind == EntityKind::Enemy) {
+        return enemies;
+      } else if constexpr (Kind == EntityKind::EnemyProjectile) {
+        return enemy_projectiles;
+      } else if constexpr (Kind == EntityKind::PlayerShot) {
+        return player_shots;
+      } else if constexpr (Kind == EntityKind::Item) {
+        return items;
+      } else if constexpr (Kind == EntityKind::VisualSprite) {
+        return visual_sprites;
+      } else /*if constexpr (Kind == EntityKind::VisualText)*/ {
+        static_assert(Kind == EntityKind::VisualText);
+        return visual_texts;
+      }
+    }
+
+    template<EntityKind Kind>
+    Freelist<EntityMapper_t<Kind>>& get_list() noexcept {
+      return const_cast<Freelist<EntityMapper_t<Kind>>&>(
+        std::as_const(*this).template get_list<Kind>());
+    }
+
+    template<EntityKind Kind, typename Fn = decltype([] {})>
+    bool kill(TypedHandle<Kind> h, bool clear = false, Fn&& on_death = {}) {
+      auto* ent = get_list<Kind>().get(h.value());
+      const bool can_remove = ent && !ent->dead;
+      if (can_remove) {
+        if constexpr (std::is_invocable_v<Fn, decltype(*ent), decltype(h)>) {
+          on_death(*ent, h);
+        } else if constexpr (std::is_invocable_v<Fn, decltype(*ent)>) {
+          on_death(*ent);
+        } else {
+          on_death();
+        }
+        ent->dead = true;
+        pending_removals.emplace_back(h, clear);
+      }
+      return can_remove;
+    }
+
+  public:
+    PlayerState player;
+    Freelist<Enemy> enemies;
+    Freelist<Projectile> enemy_projectiles;
+    Freelist<Projectile> player_shots;
+    Freelist<Item> items;
+    Freelist<VisualSprite> visual_sprites;
+    Freelist<VisualText> visual_texts;
+    Vec<PendingRemoval> pending_removals;
+    Vec<EnemyProjectileHandle> remove_cache;
+  };
 
 public:
-  Stage(create_t, ScriptContext& script, StageId type, Difficulty difficulty, StageEvents&& evs);
+  Stage(ScriptContext& script, const StageType& type, const PlayerType& player_type,
+        PlayerShotId player_shot, Difficulty difficulty, u64 seed);
   ~Stage();
 
   KAWA_NO_COPY(Stage);
@@ -57,91 +109,55 @@ public:
   VisualTextHandle spawn_visual_text(const Vec2f32& pos);
 
 public:
-  void kill_enemy(EnemyHandle handle);
-  void clear_enemy_projectile(EnemyProjectileHandle handle, bool to_items = true);
-  void kill_enemy_projectile(EnemyProjectileHandle handle);
-  void clear_projectiles(const Optional<Vec2f32>& pos, f32 radius, bool to_items, bool force);
-  void kill_player_shot(PlayerShotHandle handle);
   void collect_item(ItemHandle handle);
-  void kill_item(ItemHandle handle);
-  void kill_visual_sprite(VisualSpriteHandle handle);
-  void kill_visual_text(VisualTextHandle handle);
+  void clear_enemy_projectile(EnemyProjectileHandle handle, bool to_items = true);
+  void clear_projectiles(const Optional<Vec2f32>& pos, f32 radius, bool to_items, bool force);
   void signal_player_bomb();
   void collect_all_items();
   void toggle_pause();
-
-public:
-  NullRef<Enemy> enemy(EnemyHandle handle) { return _enemies.get(handle.value()); }
-
-  NullRef<const Enemy> enemy(EnemyHandle handle) const { return _enemies.get(handle.value()); }
-
-  NullRef<Projectile> enemy_projectile(EnemyProjectileHandle handle) {
-    return _enemy_projectiles.get(handle.value());
-  }
-
-  NullRef<const Projectile> enemy_projectile(EnemyProjectileHandle handle) const {
-    return _enemy_projectiles.get(handle.value());
-  }
-
-  NullRef<Projectile> player_shot(PlayerShotHandle handle) {
-    return _player_shots.get(handle.value());
-  }
-
-  NullRef<const Projectile> player_shot(PlayerShotHandle handle) const {
-    return _player_shots.get(handle.value());
-  }
-
-  NullRef<Item> item(ItemHandle handle) { return _items.get(handle.value()); }
-
-  NullRef<const Item> item(ItemHandle handle) const { return _items.get(handle.value()); }
-
-  NullRef<VisualSprite> visual_sprite(VisualSpriteHandle handle) {
-    return _visual_sprites.get(handle.value());
-  }
-
-  NullRef<const VisualSprite> visual_sprite(VisualSpriteHandle handle) const {
-    return _visual_sprites.get(handle.value());
-  }
-
-  NullRef<VisualText> visual_text(VisualTextHandle handle) {
-    return _visual_texts.get(handle.value());
-  }
-
-  NullRef<const VisualText> visual_text(VisualTextHandle handle) const {
-    return _visual_texts.get(handle.value());
-  }
-
-  bool entity_alive(EntityHandle handle) const noexcept;
-
   Optional<EnemyHandle> nearest_enemy(const Vec2f32& pos, f32 max_dist) const;
-  Vec<EnemyHandle> enemies_in_radius(const Vec2f32& pos, f32 radius) const;
-
-  size_t enemy_count() const noexcept { return _enemies.size(); }
-
-  size_t enemy_projectile_count() const noexcept { return _enemy_projectiles.size(); }
-
-  size_t player_shot_count() const noexcept { return _player_shots.size(); }
-
-  size_t item_count() const noexcept { return _items.size(); }
-
-  size_t visual_sprite_count() const noexcept { return _visual_sprites.size(); }
-
-  size_t visual_text_count() const noexcept { return _visual_texts.size(); }
-
-  void finish() noexcept { _finished = true; }
-
-  bool finished() const noexcept { return _finished; }
+  u32 enemies_in_radius(Vec<EnemyHandle>& out, const Vec2f32& pos, f32 radius) const;
 
 public:
-  StageViewport viewport() const noexcept { return _viewport; }
+  template<EntityKind Kind>
+  NullRef<const EntityMapper_t<Kind>> entity_at(TypedHandle<Kind> h) const noexcept {
+    return _entities.template get_list<Kind>().get(h.value());
+  }
 
-  void set_shake_offset(const Vec2f32& offset) noexcept { _viewport.shake_offset = offset; }
+  template<EntityKind Kind>
+  NullRef<EntityMapper_t<Kind>> entity_at(TypedHandle<Kind> h) noexcept {
+    return _entities.template get_list<Kind>().get(h.value());
+  }
 
+  template<EntityKind Kind>
+  size_t entity_count() const noexcept {
+    return _entities.template get_list<Kind>().size();
+  }
+
+  template<EntityKind Kind>
+  bool kill_entity(TypedHandle<Kind> h) {
+    return _entities.kill(h);
+  }
+
+  template<EntityKind Kind>
+  bool entity_alive(TypedHandle<Kind> handle) const noexcept {
+    return _entities.template get_list<Kind>().has(handle.value());
+  }
+
+public:
   ModId mod_id() const noexcept;
 
   const StageType& type() const noexcept;
 
   TaskManager& tasks() const noexcept;
+
+  StageViewport viewport() const noexcept { return _viewport; }
+
+  void set_shake_offset(const Vec2f32& offset) noexcept { _viewport.shake_offset = offset; }
+
+  void finish() noexcept { _finished = true; }
+
+  bool finished() const noexcept { return _finished; }
 
   bool is_paused() const { return _paused; }
 
@@ -149,7 +165,7 @@ public:
 
   const StageEvents& events() const noexcept { return _events; }
 
-  PlayerState& player() noexcept { return _player; }
+  PlayerState& player() noexcept { return _entities.player; }
 
   Difficulty difficulty() const noexcept { return _difficulty; }
 
@@ -159,24 +175,16 @@ public:
 
 private:
   Ref<ScriptContext> _script;
+  EntityState _entities;
   StageId _type;
   Difficulty _difficulty;
   StageEvents _events;
-  StageViewport _viewport{};
-  Vec2f32 _playfield_size{};
-  u64 _ticks = 0;
-  u64 _seed = 0;
-  bool _paused = false;
-  bool _finished = false;
-  PlayerState _player;
-  Freelist<Enemy> _enemies;
-  Freelist<Projectile> _enemy_projectiles;
-  Freelist<Projectile> _player_shots;
-  Freelist<Item> _items;
-  Freelist<VisualSprite> _visual_sprites;
-  Freelist<VisualText> _visual_texts;
-  Vec<PendingRemoval> _pending_removals;
-  Vec<EnemyProjectileHandle> _remove_cache;
+  StageViewport _viewport;
+  Vec2f32 _playfield_size;
+  u64 _ticks;
+  u64 _seed;
+  bool _paused;
+  bool _finished;
 };
 
 } // namespace kawa

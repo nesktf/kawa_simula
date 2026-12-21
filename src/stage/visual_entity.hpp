@@ -1,6 +1,7 @@
 #pragma once
 
 #include "stage/entities.hpp"
+#include "render/renderer2d.hpp"
 
 namespace kawa {
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "model/player_type.hpp"
 #include "stage/entities.hpp"
 
 namespace kawa {

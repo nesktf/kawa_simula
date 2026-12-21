@@ -128,7 +128,10 @@ sol::table LuaStage::enemies_in_radius(sol::object pos_obj, f64 radius) const {
   sol::state_view lua = _stage->tasks().lua();
   sol::table out = lua.create_table();
   if (const auto pos = LuaContext::parse_vec2(pos_obj)) {
-    for (const auto& handle : _stage->enemies_in_radius(*pos, static_cast<f32>(radius))) {
+    Vec<EnemyHandle> enemies;
+    _stage->enemies_in_radius(enemies, *pos, static_cast<f32>(radius));
+
+    for (const auto& handle : enemies) {
       out.add(LuaEnemy{*_stage, handle});
     }
   }

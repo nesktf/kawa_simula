@@ -85,8 +85,8 @@ public:
                                                 key("stage.name"), std::move(*timeline));
     REQUIRE(stage);
 
-    REQUIRE(Stage::init_stage(_stage, _script, **stage, static_cast<PlayerId>(0),
-                              static_cast<PlayerShotId>(0), Difficulty::Normal, 1234));
+    _stage.emplace(_script, **stage, **player, static_cast<PlayerShotId>(0), Difficulty::Normal,
+                   1234);
   }
 
   ~StageFixture() {
@@ -126,13 +126,13 @@ TEST_CASE("Stage timeline spawns and updates enemies", "[stage/stage]") {
   StageFixture fixture;
   auto& stage = fixture.stage();
 
-  REQUIRE(stage.enemy_count() == 1);
+  REQUIRE(stage.entity_count<EntityKind::Enemy>() == 1);
   const auto handle = first_enemy(stage);
-  CHECK(stage.enemy(handle)->pos.x == 0.f);
-  CHECK(stage.entity_alive(EntityHandle{handle}));
+  CHECK(stage.entity_at(handle)->pos.x == 0.f);
+  CHECK(stage.entity_alive(handle));
 
   stage.update(empty_input());
-  CHECK(stage.enemy_count() == 1);
+  CHECK(stage.entity_count<EntityKind::Enemy>() == 1);
 }
 
 TEST_CASE("Enemy task is canceled when the enemy dies", "[stage/stage]") {
@@ -140,10 +140,10 @@ TEST_CASE("Enemy task is canceled when the enemy dies", "[stage/stage]") {
   auto& stage = fixture.stage();
   const auto handle = first_enemy(stage);
 
-  stage.kill_enemy(handle);
+  stage.kill_entity(handle);
   stage.update(empty_input());
 
-  CHECK(stage.enemy_count() == 0);
+  CHECK(stage.entity_count<EntityKind::Enemy>() == 0);
   CHECK(fixture.lua()["enemy_canceled"].get<bool>());
   CHECK(fixture.lua()["binder_canceled"].get<bool>());
 
@@ -161,14 +161,14 @@ TEST_CASE("Player shots damage and kill enemies", "[stage/stage]") {
   auto& stage = fixture.stage();
   const auto enemy = first_enemy(stage);
 
-  const auto shot_handle = stage.spawn_player_shot(stage.enemy(enemy)->pos);
-  auto* shot = stage.player_shot(shot_handle);
+  const auto shot_handle = stage.spawn_player_shot(stage.entity_at(enemy)->pos);
+  auto* shot = stage.entity_at(shot_handle);
   REQUIRE(shot != nullptr);
   shot->hitbox.radius = {8.f, 8.f};
   shot->damage = 10.f;
   stage.update(empty_input());
 
-  CHECK(stage.enemy_count() == 0);
+  CHECK(stage.entity_count<EntityKind::Enemy>() == 0);
 }
 
 TEST_CASE("Player shooting spawns a shot task", "[stage/stage]") {
@@ -178,10 +178,10 @@ TEST_CASE("Player shooting spawns a shot task", "[stage/stage]") {
   InputState input{};
   input.actions[static_cast<size_t>(InputAction::Shoot)].down = true;
   stage.update(input);
-  CHECK(stage.player_shot_count() == 1);
+  CHECK(stage.entity_count<EntityKind::PlayerShot>() == 1);
 
   stage.update(input);
-  CHECK(stage.player_shot_count() == 1);
+  CHECK(stage.entity_count<EntityKind::PlayerShot>() == 1);
 }
 
 TEST_CASE("Clearing projectiles to items spawns cancel items", "[stage/stage]") {
@@ -189,14 +189,14 @@ TEST_CASE("Clearing projectiles to items spawns cancel items", "[stage/stage]") 
   auto& stage = fixture.stage();
 
   (void)stage.spawn_enemy_projectile({10.f, 20.f});
-  REQUIRE(stage.enemy_projectile_count() == 1);
+  REQUIRE(stage.entity_count<EntityKind::EnemyProjectile>() == 1);
 
   stage.clear_projectiles(nullopt, 0.f, true, false);
-  CHECK(stage.item_count() == 1);
+  CHECK(stage.entity_count<EntityKind::Item>() == 1);
 
   stage.update(empty_input());
-  CHECK(stage.enemy_projectile_count() == 0);
-  CHECK(stage.item_count() == 1);
+  CHECK(stage.entity_count<EntityKind::EnemyProjectile>() == 0);
+  CHECK(stage.entity_count<EntityKind::Item>() == 1);
 }
 
 TEST_CASE("Player hit starts deathbomb and then respawns", "[stage/stage]") {
@@ -204,7 +204,7 @@ TEST_CASE("Player hit starts deathbomb and then respawns", "[stage/stage]") {
   auto& stage = fixture.stage();
 
   const auto handle = stage.spawn_enemy_projectile(stage.player().pos);
-  auto* projectile = stage.enemy_projectile(handle);
+  auto* projectile = stage.entity_at(handle);
   REQUIRE(projectile != nullptr);
   projectile->hitbox.radius = {8.f, 8.f};
   stage.player().invuln_ticks = 0;
@@ -244,5 +244,5 @@ TEST_CASE("Spawn items returns items and populates the pool", "[stage/stage]") {
   )");
   REQUIRE(result.valid());
   CHECK(result.get<sol::table>().size() == 2);
-  CHECK(stage.item_count() == 2);
+  CHECK(stage.entity_count<EntityKind::Item>() == 2);
 }

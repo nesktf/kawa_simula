@@ -88,13 +88,11 @@ LuaProjectile::LuaProjectile(Stage& stage, const EntityHandle& handle) noexcept 
 
 Projectile& LuaProjectile::_get() const {
   if (handle().kind() == EntityKind::EnemyProjectile) {
-    const auto typed = handle().to_typed<EntityKind::EnemyProjectile>();
-    if (auto* projectile = _stage->enemy_projectile(*typed)) {
+    if (auto* projectile = _stage->entity_at(*handle().to_typed<EntityKind::EnemyProjectile>())) {
       return *projectile;
     }
   } else if (handle().kind() == EntityKind::PlayerShot) {
-    const auto typed = handle().to_typed<EntityKind::PlayerShot>();
-    if (auto* projectile = _stage->player_shot(*typed)) {
+    if (auto* projectile = _stage->entity_at(*handle().to_typed<EntityKind::PlayerShot>())) {
       return *projectile;
     }
   }
@@ -165,11 +163,9 @@ void LuaProjectile::clear(sol::optional<bool> to_items) const {
 
 void LuaProjectile::kill() const {
   if (handle().kind() == EntityKind::EnemyProjectile) {
-    const auto typed = handle().to_typed<EntityKind::EnemyProjectile>();
-    _stage->kill_enemy_projectile(*typed);
+    _stage->kill_entity(*handle().to_typed<EntityKind::EnemyProjectile>());
   } else {
-    const auto typed = handle().to_typed<EntityKind::PlayerShot>();
-    _stage->kill_player_shot(*typed);
+    _stage->kill_entity(*handle().to_typed<EntityKind::PlayerShot>());
   }
 }
 
@@ -189,7 +185,7 @@ LuaProjectile LuaStage::spawn_proj(sol::table args) const {
   }
   const auto pos = LuaContext::parse_vec2(args["pos"]).value_or(Vec2f32{});
   const auto handle = _stage->spawn_enemy_projectile(pos);
-  auto* projectile = _stage->enemy_projectile(handle);
+  auto* projectile = _stage->entity_at(handle);
   kawa_assert(projectile);
   apply_projectile(*projectile, args, false);
   spawn_projectile_task(*ctx, *_stage, args, EntityHandle{handle});
@@ -222,7 +218,7 @@ LuaProjectile LuaStage::spawn_shot(sol::table args) const {
   }
   const auto pos = LuaContext::parse_vec2(args["pos"]).value_or(Vec2f32{});
   const auto handle = _stage->spawn_player_shot(pos);
-  auto* projectile = _stage->player_shot(handle);
+  auto* projectile = _stage->entity_at(handle);
   kawa_assert(projectile);
   apply_projectile(*projectile, args, true);
   spawn_projectile_task(*ctx, *_stage, args, EntityHandle{handle});

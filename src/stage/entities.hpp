@@ -1,13 +1,15 @@
 #pragma once
 
-#include "model/player_type.hpp"
-#include "render/renderer2d.hpp"
-#include "stage/entity_movement.hpp"
 #include "stage/task_manager.hpp"
 #include "util/freelist.hpp"
 
-#define KAWA_DEFINE_ENTITY_HANDLE(_typename) \
-  using _typename##Handle = TypedHandle<EntityKind::_typename>
+#define KAWA_DEFINE_ENTITY_HANDLE(_typename, _kind_tag)         \
+  class _typename;                                              \
+  using _kind_tag##Handle = TypedHandle<EntityKind::_kind_tag>; \
+  template<>                                                    \
+  struct EntityMapper<EntityKind::_kind_tag> {                  \
+    using type = _typename;                                     \
+  }
 
 namespace kawa {
 
@@ -57,15 +59,21 @@ TypedHandle<Tag> make_entity_handle(FreelistHandle h) {
   return {typename TypedHandle<Tag>::create_t{}, h};
 }
 
-KAWA_DEFINE_ENTITY_HANDLE(Enemy);
-KAWA_DEFINE_ENTITY_HANDLE(EnemyProjectile);
-KAWA_DEFINE_ENTITY_HANDLE(PlayerShot);
-KAWA_DEFINE_ENTITY_HANDLE(Item);
-KAWA_DEFINE_ENTITY_HANDLE(VisualSprite);
-KAWA_DEFINE_ENTITY_HANDLE(VisualText);
-KAWA_DEFINE_ENTITY_HANDLE(LaserLine);
-KAWA_DEFINE_ENTITY_HANDLE(CurvyLaser);
-KAWA_DEFINE_ENTITY_HANDLE(ParametricLaser);
+template<EntityKind Tag>
+struct EntityMapper;
+
+template<EntityKind Tag>
+using EntityMapper_t = typename EntityMapper<Tag>::type;
+
+KAWA_DEFINE_ENTITY_HANDLE(Enemy, Enemy);
+KAWA_DEFINE_ENTITY_HANDLE(Projectile, EnemyProjectile);
+KAWA_DEFINE_ENTITY_HANDLE(Projectile, PlayerShot);
+KAWA_DEFINE_ENTITY_HANDLE(Item, Item);
+KAWA_DEFINE_ENTITY_HANDLE(VisualSprite, VisualSprite);
+KAWA_DEFINE_ENTITY_HANDLE(VisualText, VisualText);
+KAWA_DEFINE_ENTITY_HANDLE(LaserLine, LaserLine);
+KAWA_DEFINE_ENTITY_HANDLE(CurvyLaser, CurvyLaser);
+KAWA_DEFINE_ENTITY_HANDLE(ParametricLaser, ParametricLaser);
 
 class EntityHandle {
 public:

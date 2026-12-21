@@ -151,8 +151,10 @@ void GameContext::run() {
       player_id = static_cast<PlayerId>(0);
     }
     const u64 seed = static_cast<u64>(std::chrono::steady_clock::now().time_since_epoch().count());
-    if (player_id && Stage::init_stage(_stage, _script, stage_type, *player_id,
-                                       static_cast<PlayerShotId>(0), Difficulty::Normal, seed)) {
+    if (player_id) {
+      const auto& player = EntityRegistry::get_player(*player_id);
+      _stage.emplace(_script, stage_type, player, static_cast<PlayerShotId>(0), Difficulty::Normal,
+                     seed);
       kawa_info("Started stage '{}'", stage_type.key().as_view());
     } else {
       kawa_error("Failed to start stage");

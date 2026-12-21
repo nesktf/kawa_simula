@@ -9,14 +9,14 @@
 namespace kawa {
 
 bool LuaEntity::is_alive() const {
-  return _stage->entity_alive(_handle);
+  return _stage->entity_alive(*_handle.to_typed<EntityKind::Enemy>());
 }
 
 LuaEnemy::LuaEnemy(Stage& stage, EnemyHandle handle) noexcept :
     LuaEntity(stage, EntityHandle{handle}) {}
 
 Enemy& LuaEnemy::_get() const {
-  auto* enemy = _stage->enemy(*_handle.to_typed<EntityKind::Enemy>());
+  auto* enemy = _stage->entity_at(*_handle.to_typed<EntityKind::Enemy>());
   if (!enemy) {
     throw sol::error("Enemy is not alive");
   }
@@ -54,7 +54,7 @@ void LuaEnemy::set_movement(const MovementState& movement) const {
 }
 
 void LuaEnemy::kill() const {
-  _stage->kill_enemy(*_handle.to_typed<EntityKind::Enemy>());
+  _stage->kill_entity(*_handle.to_typed<EntityKind::Enemy>());
 }
 
 sol::table LuaEnemy::events() const {

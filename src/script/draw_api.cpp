@@ -202,7 +202,7 @@ LuaVisualSprite LuaStage::spawn_particle(sol::table args) const {
   }
   const auto pos = LuaContext::parse_vec2(args["pos"]).value_or(Vec2f32{});
   const auto handle = _stage->spawn_visual_sprite(pos);
-  auto* sprite = _stage->visual_sprite(handle);
+  auto* sprite = _stage->entity_at(handle);
   kawa_assert(sprite);
   if (auto s = LuaContext::parse_sprite_or_anim(args["sprite"])) {
     sprite->sprite = *s;
@@ -263,7 +263,7 @@ LuaVisualText LuaStage::spawn_text(sol::table args) const {
   }
   const auto pos = LuaContext::parse_vec2(args["pos"]).value_or(Vec2f32{});
   const auto handle = _stage->spawn_visual_text(pos);
-  auto* text = _stage->visual_text(handle);
+  auto* text = _stage->entity_at(handle);
   kawa_assert(text);
   text->text = args.get_or("text", std::string{});
   if (auto font = LuaContext::parse_font(args["font"])) {
@@ -295,8 +295,7 @@ LuaVisualSprite::LuaVisualSprite(Stage& stage, const EntityHandle& handle) noexc
     LuaEntity(stage, handle) {}
 
 VisualSprite& LuaVisualSprite::_get() const {
-  const auto typed = _handle.to_typed<EntityKind::VisualSprite>();
-  auto* sprite = _stage->visual_sprite(*typed);
+  auto* sprite = _stage->entity_at(*_handle.to_typed<EntityKind::VisualSprite>());
   if (!sprite) {
     throw sol::error("VisualSprite is not alive");
   }
@@ -378,7 +377,7 @@ void LuaVisualSprite::hide() const {
 }
 
 void LuaVisualSprite::kill() const {
-  _stage->kill_visual_sprite(*_handle.to_typed<EntityKind::VisualSprite>());
+  _stage->kill_entity(*_handle.to_typed<EntityKind::VisualSprite>());
 }
 
 sol::table LuaVisualSprite::events() const {
@@ -393,8 +392,7 @@ LuaVisualText::LuaVisualText(Stage& stage, const EntityHandle& handle) noexcept 
     LuaEntity(stage, handle) {}
 
 VisualText& LuaVisualText::_get() const {
-  const auto typed = _handle.to_typed<EntityKind::VisualText>();
-  auto* text = _stage->visual_text(*typed);
+  auto* text = _stage->entity_at(*_handle.to_typed<EntityKind::VisualText>());
   if (!text) {
     throw sol::error("VisualText is not alive");
   }
@@ -466,7 +464,7 @@ void LuaVisualText::hide() const {
 }
 
 void LuaVisualText::kill() const {
-  _stage->kill_visual_text(*_handle.to_typed<EntityKind::VisualText>());
+  _stage->kill_entity(*_handle.to_typed<EntityKind::VisualText>());
 }
 
 sol::table LuaVisualText::events() const {

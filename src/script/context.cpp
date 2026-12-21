@@ -13,7 +13,6 @@
 #include "script/proj_api.hpp"
 #include "script/stage_api.hpp"
 #include "stage/entities.hpp"
-#include "stage/entity_movement.hpp"
 #include "util/logger.hpp"
 #include "util/rng.hpp"
 
@@ -1057,7 +1056,7 @@ void ScriptContext::on_item_collect(Stage& stage, const EntityHandle& item_handl
   kawa_assert(_ctx);
   const auto h = item_handle.to_typed<EntityKind::Item>();
   kawa_assert(h);
-  auto* item = stage.item(*h);
+  auto* item = stage.entity_at(*h);
   kawa_assert(item);
   auto& player = stage.player();
   auto& tasks = _ctx->tasks();
