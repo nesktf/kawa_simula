@@ -246,3 +246,179 @@ TEST_CASE("Spawn items returns items and populates the pool", "[stage/stage]") {
   CHECK(result.get<sol::table>().size() == 2);
   CHECK(stage.entity_count<EntityKind::Item>() == 2);
 }
+
+TEST_CASE("Laser line activates, collides, and expires", "[stage/laser]") {
+  StageFixture fixture;
+  auto lua = fixture.lua();
+  auto& stage = fixture.stage();
+  stage.player().pos = {0.f, 0.f};
+
+  REQUIRE(lua
+            .script(R"(
+    stage = kawa.current_stage()
+    laser_hit = stage:spawn_laser_line {
+      pos = { x = -100, y = 0 },
+      target = { x = 100, y = 0 },
+      width = 16,
+      charge_ticks = 0,
+      duration_ticks = 30,
+      color = kawa.color_rgb(255, 80, 120, 255),
+    }
+  )")
+            .valid());
+  CHECK(stage.entity_count<EntityKind::LaserLine>() == 1);
+  stage.update(empty_input());
+  auto active = lua.script("return laser_hit.collision_active");
+  REQUIRE(active.valid());
+  CHECK(active.get<bool>());
+  CHECK(stage.player().deathbomb_ticks > 0);
+}
+
+TEST_CASE("Laser line activated event fires after charge", "[stage/laser]") {
+  StageFixture fixture;
+  auto lua = fixture.lua();
+  auto& stage = fixture.stage();
+  lua.script(R"(
+    stage = kawa.current_stage()
+    laser_activated = false
+    laser_event = stage:spawn_laser_line {
+      pos = { x = -100, y = 100 },
+      target = { x = 100, y = 100 },
+      width = 8,
+      charge_ticks = 10,
+      duration_ticks = 80,
+      task = function(laser)
+        kawa.task_wait_once(laser.events.activated)
+        laser_activated = true
+        kawa.task_stall()
+      end,
+    }
+  )");
+  for (u32 i = 0; i < 10; ++i) {
+    stage.update(empty_input());
+  }
+  CHECK_FALSE(lua["laser_activated"].get<bool>());
+  stage.update(empty_input());
+  CHECK(lua["laser_activated"].get<bool>());
+
+  for (u32 i = 0; i < 80; ++i) {
+    stage.update(empty_input());
+  }
+  CHECK(stage.entity_count<EntityKind::LaserLine>() == 0);
+  CHECK_FALSE(lua.script("return laser_event:is_alive()").get<bool>());
+}
+
+TEST_CASE("Clearing lasers spawns items and removes beams", "[stage/laser]") {
+  StageFixture fixture;
+  auto lua = fixture.lua();
+  auto& stage = fixture.stage();
+  REQUIRE(lua
+            .script(R"(
+    stage = kawa.current_stage()
+    cleared_laser = stage:spawn_laser_line {
+      pos = { x = -100, y = 200 },
+      target = { x = 100, y = 200 },
+      width = 8,
+      charge_ticks = 0,
+      duration_ticks = 60,
+    }
+  )")
+            .valid());
+  lua.script("stage:clear_lasers({})");
+  CHECK(stage.entity_count<EntityKind::Item>() > 0);
+  const auto items = stage.entity_count<EntityKind::Item>();
+  stage.update(empty_input());
+  CHECK(stage.entity_count<EntityKind::LaserLine>() == 0);
+  CHECK(stage.entity_count<EntityKind::Item>() == items);
+}
+
+TEST_CASE("Laser grazing and collision flags are respected", "[stage/laser]") {
+  StageFixture fixture;
+  auto lua = fixture.lua();
+  auto& stage = fixture.stage();
+  stage.player().pos = {0.f, 0.f};
+  REQUIRE(lua
+            .script(R"(
+    stage = kawa.current_stage()
+    grazing_laser = stage:spawn_laser_line {
+      pos = { x = -100, y = 20 },
+      target = { x = 100, y = 20 },
+      width = 4,
+      charge_ticks = 0,
+      duration_ticks = 30,
+      flags = { no_collision = true },
+    }
+  )")
+            .valid());
+  const u64 graze = stage.player().graze;
+  stage.update(empty_input());
+  CHECK(stage.player().deathbomb_ticks == 0);
+  CHECK(stage.player().graze == graze + 1);
+}
+
+TEST_CASE("Curvy laser activates, follows movement, and collides", "[stage/laser]") {
+  StageFixture fixture;
+  auto lua = fixture.lua();
+  auto& stage = fixture.stage();
+  stage.player().pos = {0.f, 0.f};
+  REQUIRE(lua
+            .script(R"(
+    stage = kawa.current_stage()
+    curvy_laser = stage:spawn_laser_curvy {
+      pos = { x = 0, y = 0 },
+      movement = kawa.ent_move_linear(0, 0),
+      length_ticks = 8,
+      duration_ticks = 30,
+      width = 16,
+    }
+  )")
+            .valid());
+  stage.update(empty_input());
+  auto active = lua.script("return curvy_laser.collision_active");
+  REQUIRE(active.valid());
+  CHECK(active.get<bool>());
+  CHECK(stage.entity_count<EntityKind::CurvyLaser>() == 1);
+  CHECK(stage.player().deathbomb_ticks > 0);
+}
+
+TEST_CASE("Parametric lasers sample native and Lua laser rules", "[stage/laser]") {
+  StageFixture fixture;
+  auto lua = fixture.lua();
+  auto& stage = fixture.stage();
+  stage.player().pos = {0.f, 0.f};
+  REQUIRE(lua
+            .script(R"(
+    stage = kawa.current_stage()
+    linear_rule = kawa.laser_rule_linear(kawa.vec2(1, 0))
+    parametric_laser = stage:spawn_laser_parametric {
+      pos = { x = 0, y = 0 },
+      rule = linear_rule,
+      timespan = 10,
+      duration_ticks = 30,
+      timeshift = -1,
+      width = 8,
+    }
+    function lua_rule(t)
+      return kawa.vec2(t * 2, 0)
+    end
+    custom_rule = kawa.laser_rule(lua_rule)
+    custom_laser = stage:spawn_laser_parametric {
+      pos = { x = 0, y = 200 },
+      rule = custom_rule,
+      timespan = 10,
+      duration_ticks = 30,
+      width = 8,
+    }
+  )")
+            .valid());
+  auto x = lua.script("return parametric_laser:pos_at(5).x");
+  REQUIRE(x.valid());
+  CHECK(x.get<f32>() == 5.f);
+  auto custom_x = lua.script("return custom_laser:pos_at(5).x");
+  REQUIRE(custom_x.valid());
+  CHECK(custom_x.get<f32>() == 10.f);
+
+  stage.update(empty_input());
+  CHECK(stage.entity_count<EntityKind::ParametricLaser>() == 2);
+  CHECK(stage.player().deathbomb_ticks > 0);
+}
