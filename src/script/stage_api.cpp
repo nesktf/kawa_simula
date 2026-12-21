@@ -1,7 +1,8 @@
-#include "script/context_impl.hpp"
+#include "script/stage_api.hpp"
 
 #include "model/registry.hpp"
 #include "model/stage_type.hpp"
+#include "script/enemy_api.hpp"
 #include "util/logger.hpp"
 
 #include <sol/sol.hpp>

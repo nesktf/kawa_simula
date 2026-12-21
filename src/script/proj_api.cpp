@@ -1,5 +1,7 @@
-#include "script/context_impl.hpp"
+#include "script/proj_api.hpp"
 
+#include "script/stage_api.hpp"
+#include "script/task_api.hpp"
 #include "util/logger.hpp"
 
 namespace kawa {

@@ -1,8 +1,10 @@
-#include "script/context_impl.hpp"
+#include "script/draw_api.hpp"
 
 #include "assets/asset_manager.hpp"
 #include "assets/sprite.hpp"
 #include "render/renderer2d.hpp"
+#include "script/stage_api.hpp"
+#include "script/task_api.hpp"
 #include "util/logger.hpp"
 
 namespace kawa {

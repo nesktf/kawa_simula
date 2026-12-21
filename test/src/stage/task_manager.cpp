@@ -2,8 +2,7 @@
 
 #include "package/lang_store.hpp"
 #include "package/save_store.hpp"
-#include "script/context_impl.hpp"
-#include "stage/stage.hpp"
+#include "script/task_api.hpp"
 
 #include <sol/sol.hpp>
 

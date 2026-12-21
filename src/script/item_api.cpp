@@ -1,7 +1,9 @@
-#include "script/context_impl.hpp"
+#include "script/item_api.hpp"
 
 #include "model/entity_type.hpp"
 #include "model/registry.hpp"
+#include "script/stage_api.hpp"
+#include "script/task_api.hpp"
 
 #include "util/logger.hpp"
 

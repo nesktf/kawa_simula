@@ -1,7 +1,8 @@
-#include "script/context_impl.hpp"
+#include "script/player_api.hpp"
 
 #include "model/player_type.hpp"
 #include "model/registry.hpp"
+#include "script/task_api.hpp"
 #include "util/logger.hpp"
 
 namespace kawa {
