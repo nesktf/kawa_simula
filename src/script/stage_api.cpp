@@ -243,8 +243,8 @@ void LuaContext::register_story(const NamespacedKey& id, sol::table args) {
     kawa_error("Story type '{}' references an unknown extra stage", id.as_view());
     return;
   }
-  auto phantom = existing_stage_key(id, args["phantom"]);
-  if (args["phantom"].valid() && args["phantom"].get_type() != sol::type::nil && !phantom) {
+  auto phantasm = existing_stage_key(id, args["phantasm"]);
+  if (args["phantasm"].valid() && args["phantasm"].get_type() != sol::type::nil && !phantasm) {
     kawa_error("Story type '{}' references an unknown phantasm stage", id.as_view());
     return;
   }
@@ -268,8 +268,8 @@ void LuaContext::register_story(const NamespacedKey& id, sol::table args) {
   if (extra) {
     story.extra_stage = *extra;
   }
-  if (phantom) {
-    story.phantasm_stage = *phantom;
+  if (phantasm) {
+    story.phantasm_stage = *phantasm;
   }
 }
 

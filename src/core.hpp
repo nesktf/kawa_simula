@@ -144,7 +144,7 @@ enum class Difficulty : u8 {
   Hard = 2,
   Lunatic = 3,
   Extra = 4,
-  Phantom = 5,
+  Phantasm = 5,
 };
 
 constexpr inline u8 DIFF_COUNT = 6;
@@ -156,7 +156,7 @@ enum DifficultyMask : u8 {
   DIFF_MASK_HARD = 1 << 2,
   DIFF_MASK_LUNATIC = 1 << 3,
   DIFF_MASK_EXTRA = 1 << 4,
-  DIFF_MASK_PHANTOM = 1 << 5,
+  DIFF_MASK_PHANTASM = 1 << 5,
   DIFF_MASK_MAIN = DIFF_MASK_EASY | DIFF_MASK_NORMAL | DIFF_MASK_HARD | DIFF_MASK_LUNATIC,
 };
 

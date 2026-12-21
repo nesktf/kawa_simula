@@ -158,9 +158,9 @@ local Rect = {}
 ---@param hard? number return on hard modo
 ---@param lunatic? number return on lunatic modo
 ---@param extra? number return on extra stage
----@param phantom? number return on phantom stage
+---@param phantasm? number return on phantasm stage
 ---@return number
-function kawa.difficulty_value(easy, normal, hard, lunatic, extra, phantom) end
+function kawa.difficulty_value(easy, normal, hard, lunatic, extra, phantasm) end
 
 ---@class MoveParams
 local MoveParams = {}
@@ -581,7 +581,7 @@ function kawa.register_stage(id, args) end
 ---@field desc? string lang key
 ---@field stages string[] ordered list of stage IDs
 ---@field extra? string Extra stage ID
----@field phantom? string Phantom stage ID
+---@field phantasm? string Phantasm stage ID
 local StoryRegisterArgs = {}
 
 ---@param id string
@@ -1085,7 +1085,7 @@ function Dialog:show(ticks) end
 ---@param wait? boolean
 function Dialog:close(wait) end
 
----@alias Difficulty "easy" | "normal" | "hard" | "lunatic" | "extra" | "phantom"
+---@alias Difficulty "easy" | "normal" | "hard" | "lunatic" | "extra" | "phantasm"
 
 ---@class BossEvents
 ---@field defeated Event signaled on boss defeat
@@ -1142,7 +1142,7 @@ local BossSpellBg = {}
 ---@field task fun(boss: Boss | MultiBoss, spell: BossSpell) attack coroutine
 ---@field survival? boolean if this spellcard is a survival mode spell
 ---@field bgm? string BGM ID to play in spell practice
----@field difficulties? Difficulty[] difficulties to include this spell (default all minus extra and phantom)
+---@field difficulties? Difficulty[] difficulties to include this spell (default all minus extra and phantasm)
 ---@field practice? boolean show in spell practice (default true)
 ---@field bonus_base? integer base spellcard capture bonus score
 ---@field active_units? string[] units active for this spell
