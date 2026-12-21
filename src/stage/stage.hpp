@@ -1,7 +1,12 @@
 #pragma once
 
+#include "stage/enemy_entity.hpp"
 #include "stage/entities.hpp"
+#include "stage/item_entity.hpp"
+#include "stage/player_state.hpp"
+#include "stage/proj_entity.hpp"
 #include "stage/task_manager.hpp"
+#include "stage/visual_entity.hpp"
 #include "util/freelist.hpp"
 
 namespace kawa {
