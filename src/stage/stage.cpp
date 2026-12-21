@@ -82,6 +82,21 @@ void kill_player(PlayerState& player, TaskManager& tasks, const Stage::StageEven
   tasks.signal_event(player.events().respawn);
 }
 
+template<typename T>
+struct map_laser_tag;
+
+template<>
+struct map_laser_tag<LaserLine> :
+    public std::integral_constant<EntityKind, EntityKind::LaserLine> {};
+
+template<>
+struct map_laser_tag<CurvyLaser> :
+    public std::integral_constant<EntityKind, EntityKind::CurvyLaser> {};
+
+template<>
+struct map_laser_tag<ParametricLaser> :
+    public std::integral_constant<EntityKind, EntityKind::ParametricLaser> {};
+
 void update_player(PlayerState& player, TaskManager& tasks, const InputState& input,
                    const Stage::StageEvents& evs, const Vec2f32& playfield_size) {
   if (!player.alive) {
@@ -224,6 +239,56 @@ void update_entities(Stage::EntityState& ents, TaskManager& tasks, const Vec2f32
       ents.kill(make_entity_handle<EntityKind::VisualText>(h));
     }
   });
+
+  const auto update_laser = [&]<typename T>(T& laser, FreelistHandle h) {
+    if (laser.dead) {
+      return;
+    }
+    ++laser.age;
+    bool can_activate = true;
+    if constexpr (std::same_as<T, LaserLine>) {
+      can_activate = laser.age >= laser.charge_ticks;
+    }
+    if (!laser.is_activated() && can_activate) {
+      laser.set_flag(T::FLAG_COLLISION_ACTIVE);
+      laser.set_flag(T::FLAG_ACTIVATED);
+      tasks.signal_event(laser.activated_event());
+    }
+    if (laser.age >= laser.duration_ticks) {
+      ents.kill(make_entity_handle<map_laser_tag<T>::value>(h));
+    }
+  };
+
+  ents.laser_lines.for_each(update_laser);
+  ents.curvy_lasers.for_each(update_laser);
+  ents.parametric_lasers.for_each(update_laser);
+}
+
+f32 point_segment_dist2(const Vec2f32& point, const Vec2f32& a, const Vec2f32& b) {
+  const auto ab = b - a;
+  const f32 len2 = ran::length2(ab);
+  if (len2 <= 0.000001f) {
+    return ran::length2(point - a);
+  }
+  f32 t = ((point.x - a.x) * ab.x + (point.y - a.y) * ab.y) / len2;
+  t = ran::clamp(t, 0.f, 1.f);
+  const auto closest = a + ab * t;
+  return ran::length2(point - closest);
+}
+
+// add maybe_unused otherwise clangd complains
+[[maybe_unused]] f32 polyline_distance2(const Vec<Vec2f32>& points, const Vec2f32& point) {
+  if (points.empty()) {
+    return 1e30f;
+  }
+  if (points.size() == 1) {
+    return ran::length2(point - points.front());
+  }
+  f32 best = 1e30f;
+  for (size_t i = 1; i < points.size(); ++i) {
+    best = ran::min(best, point_segment_dist2(point, points[i - 1], points[i]));
+  }
+  return best;
 }
 
 void resolve_collisions(Stage& self, Stage::EntityState& ents, TaskManager& tasks,
@@ -236,6 +301,24 @@ void resolve_collisions(Stage& self, Stage::EntityState& ents, TaskManager& task
 
   const auto& stats = player.stats;
   const f32 hitbox = stats.hitbox;
+  const auto hit_player = [&]() {
+    if (!player.alive || player.invuln_ticks > 0 || player.deathbomb_ticks > 0) {
+      return;
+    }
+    if (player.deathbomb_window > 0) {
+      player.deathbomb_ticks = player.deathbomb_window;
+      tasks.signal_event(player.events().hit);
+    } else {
+      kill_player(player, tasks, evs, playfield_size);
+    }
+  };
+  const auto add_graze = [&](const Vec2f32& pos) {
+    ++player.graze;
+    sol::variadic_results args;
+    args.push_back(sol::make_object(tasks.lua(), pos));
+    tasks.signal_event(player.events().graze, args);
+  };
+
   ents.enemy_projectiles.for_each([&](Projectile& proj) {
     if (proj.dead || proj.age < proj.spawn_delay) {
       return;
@@ -249,26 +332,49 @@ void resolve_collisions(Stage& self, Stage::EntityState& ents, TaskManager& task
       if (Hitbox::point_in_hitbox(proj.pos, player.pos,
                                   {graze.x + stats.graze_radius, graze.y + stats.graze_radius})) {
         proj.grazed = true;
-        ++player.graze;
-        sol::variadic_results args;
-        args.push_back(sol::make_object(tasks.lua(), proj.pos));
-        tasks.signal_event(player.events().graze, args);
+        add_graze(proj.pos);
       }
     }
 
     if (proj.has_collision() &&
         Hitbox::point_in_hitbox(proj.pos, player.pos,
                                 {proj.hitbox.radius.x + hitbox, proj.hitbox.radius.y + hitbox})) {
-      if (player.alive && player.invuln_ticks == 0 && player.deathbomb_ticks == 0) {
-        if (player.deathbomb_window > 0) {
-          player.deathbomb_ticks = player.deathbomb_window;
-          tasks.signal_event(player.events().hit);
-        } else {
-          kill_player(player, tasks, evs, playfield_size);
-        }
-      }
+      hit_player();
     }
   });
+
+  const auto check_laser_collision = [&]<typename T>(T& laser) {
+    if (laser.dead || !laser.is_collision_active()) {
+      return;
+    }
+    const f32 half_width = laser.width * 0.5f;
+    const f32 dist2 = [&]() -> f32 {
+      if constexpr (std::same_as<T, LaserLine>) {
+        return point_segment_dist2(player.pos, laser.a, laser.b);
+      } else {
+        ents.laser_sample_cache.clear();
+        laser.sample_points(ents.laser_sample_cache);
+        return polyline_distance2(ents.laser_sample_cache, player.pos);
+      }
+    }();
+
+    if (laser.can_graze() && !laser.is_grazed() &&
+        dist2 <= (half_width + stats.graze_radius) * (half_width + stats.graze_radius)) {
+      laser.set_flag(T::FLAG_GRAZED);
+      if constexpr (std::same_as<T, LaserLine>) {
+        add_graze(laser.a);
+      } else {
+        add_graze(laser.pos);
+      }
+    }
+    if (laser.has_collision() && dist2 <= (half_width + hitbox) * (half_width + hitbox)) {
+      hit_player();
+    }
+  };
+
+  ents.laser_lines.for_each(check_laser_collision);
+  ents.curvy_lasers.for_each(check_laser_collision);
+  ents.parametric_lasers.for_each(check_laser_collision);
 
   ents.player_shots.for_each([&](Projectile& shot, FreelistHandle shot_h) {
     if (shot.dead) {
@@ -310,6 +416,15 @@ struct clearable_ent : public std::false_type {};
 template<>
 struct clearable_ent<Projectile> : public std::true_type {};
 
+template<>
+struct clearable_ent<LaserLine> : public std::true_type {};
+
+template<>
+struct clearable_ent<CurvyLaser> : public std::true_type {};
+
+template<>
+struct clearable_ent<ParametricLaser> : public std::true_type {};
+
 void flush_entities(Stage::EntityState& ents, TaskManager& tasks) {
   const auto flush_and_clear = [&tasks]<typename T>(Freelist<T>& ent_list, EntityHandle h,
                                                     [[maybe_unused]] bool cleared) {
@@ -345,12 +460,15 @@ void flush_entities(Stage::EntityState& ents, TaskManager& tasks) {
       case EntityKind::VisualText: {
         flush_and_clear(ents.visual_texts, handle, cleared);
       } break;
-      case EntityKind::LaserLine:
-        [[fallthrough]];
-      case EntityKind::CurvyLaser:
-        [[fallthrough]];
-      case EntityKind::ParametricLaser:
-        break;
+      case EntityKind::LaserLine: {
+        flush_and_clear(ents.laser_lines, handle, cleared);
+      } break;
+      case EntityKind::CurvyLaser: {
+        flush_and_clear(ents.curvy_lasers, handle, cleared);
+      } break;
+      case EntityKind::ParametricLaser: {
+        flush_and_clear(ents.parametric_lasers, handle, cleared);
+      } break;
     }
   }
   ents.pending_removals.clear();
@@ -385,6 +503,56 @@ ran::Vec4f32 unpack_color(u32 rgba, f32 alpha_mult = 1.f) {
     static_cast<f32>((rgba >> 8) & 0xFF) / 255.f,
     (static_cast<f32>(rgba & 0xFF) / 255.f) * ran::clamp(alpha_mult, 0.f, 1.f),
   };
+}
+
+// add maybe_unused otherwise clangd complains
+[[maybe_unused]] void draw_laser_polyline(Span<const Vec2f32> points, f32 width,
+                                          f32 width_exponent, u32 color, BlendMode blend,
+                                          f32 alpha = 1.f) {
+  if (points.size() < 2 || width <= 0.f) {
+    return;
+  }
+  f32 total = 0.f;
+  for (size_t i = 1; i < points.size(); ++i) {
+    total += ran::length(points[i] - points[i - 1]);
+  }
+  if (total <= 0.0001f) {
+    return;
+  }
+  const auto laser_taper = [](f32 t, f32 exponent) -> f32 {
+    if (exponent <= 0.f) {
+      return 1.f;
+    }
+    return ran::pow(ran::max(0.f, 1.f - ran::abs(t * 2.f - 1.f)), exponent);
+  };
+
+  const u32 cuts = width_exponent > 0.f ? 4 : 1;
+  f32 passed = 0.f;
+  for (size_t i = 1; i < points.size(); ++i) {
+    const Vec2f32 a = points[i - 1];
+    const Vec2f32 b = points[i];
+    const Vec2f32 delta = b - a;
+    const f32 len = ran::length(delta);
+    if (len <= 0.0001f) {
+      continue;
+    }
+    const f32 angle = ran::atan2(delta.y, delta.x);
+    for (u32 cut = 0; cut < cuts; ++cut) {
+      const f32 t = (passed + len * ((static_cast<f32>(cut) + 0.5f) / cuts)) / total;
+      const f32 part_width = width * laser_taper(t, width_exponent);
+      if (part_width <= 0.01f) {
+        continue;
+      }
+      RectDrawOpts opts{};
+      opts.pos = a + delta * ((static_cast<f32>(cut) + 0.5f) / cuts);
+      opts.size = {len / cuts + 0.5f, part_width};
+      opts.rot = angle;
+      opts.color = unpack_color(color, alpha);
+      opts.blend = blend;
+      Renderer2D::draw_rect(DrawLayer::Laser, opts);
+    }
+    passed += len;
+  }
 }
 
 } // namespace
@@ -430,6 +598,28 @@ void Stage::draw() {
   };
   _entities.player_shots.for_each(draw_projectile);
   _entities.enemy_projectiles.for_each(draw_projectile);
+
+  _entities.laser_lines.for_each([&](LaserLine& laser) {
+    if (laser.dead) {
+      return;
+    }
+    const Vec2f32 points[] = {laser.a, laser.b};
+    draw_laser_polyline(points, laser.width, laser.width_exponent, laser.color, laser.blend,
+                        laser.age >= laser.charge_ticks ? .8f : .4f);
+  });
+
+  const auto draw_sampled_laser = [&](auto& laser) {
+    if (laser.dead) {
+      return;
+    }
+    _entities.laser_sample_cache.clear();
+    laser.sample_points(_entities.laser_sample_cache);
+    draw_laser_polyline(_entities.laser_sample_cache, laser.width, laser.width_exponent,
+                        laser.color, laser.blend);
+  };
+
+  _entities.curvy_lasers.for_each(draw_sampled_laser);
+  _entities.parametric_lasers.for_each(draw_sampled_laser);
 
   _entities.items.for_each([&](const Item& item) {
     if (item.dead) {
@@ -495,6 +685,18 @@ VisualTextHandle Stage::spawn_visual_text(const Vec2f32& pos) {
   return VisualText::spawn(_entities.visual_texts, tasks(), pos);
 }
 
+LaserLineHandle Stage::spawn_laser_line(const Vec2f32& a, const Vec2f32& b) {
+  return LaserLine::spawn(_entities.laser_lines, tasks(), a, b);
+}
+
+CurvyLaserHandle Stage::spawn_curvy_laser(const Vec2f32& pos, u32 length_ticks) {
+  return CurvyLaser::spawn(_entities.curvy_lasers, tasks(), pos, length_ticks);
+}
+
+ParametricLaserHandle Stage::spawn_parametric_laser(const Vec2f32& pos, LaserRule&& rule) {
+  return ParametricLaser::spawn(_entities.parametric_lasers, tasks(), std::move(rule), pos);
+}
+
 void Stage::collect_item(ItemHandle handle) {
   auto& _player = _entities.player;
   _entities.kill(handle, false, [&](Item& item, ItemHandle h) {
@@ -541,6 +743,145 @@ void Stage::clear_projectiles(const Optional<Vec2f32>& pos, f32 radius, bool to_
   for (const auto& handle : _entities.remove_cache) {
     clear_enemy_projectile(handle, to_items);
   }
+}
+
+namespace {
+
+u32 spawn_laser_clear_items(Stage& self, Span<const Vec2f32> points) {
+  if (points.size() < 2) {
+    return 0;
+  }
+
+  const auto item_id = EntityRegistry::find_item_id(NamespacedKey::of("kawa", "cancel"));
+  kawa_assert(item_id);
+
+  static constexpr f32 SPACING = 32.f;
+  static constexpr u32 MAX_ITEMS = 128;
+
+  const auto& item_type = EntityRegistry::get_item(*item_id);
+  u32 spawned = 0;
+  f32 next_at = SPACING;
+  f32 passed = 0.f;
+  for (size_t i = 1; i < points.size() && spawned < MAX_ITEMS; ++i) {
+    const auto a = points[i - 1];
+    const auto b = points[i];
+    const f32 len = ran::length(b - a);
+    if (len <= 0.0001f) {
+      continue;
+    }
+    while (next_at <= passed + len && spawned < MAX_ITEMS) {
+      const f32 t = (next_at - passed) / len;
+      self.spawn_item(item_type, a + (b - a) * t);
+      ++spawned;
+      next_at += SPACING;
+    }
+    passed += len;
+  }
+  return spawned;
+}
+
+} // namespace
+
+void Stage::clear_laser_line(LaserLineHandle handle, bool to_items) {
+  _entities.kill(handle, true, [&](LaserLine& laser) {
+    if (to_items && laser.has_clear_bonus()) {
+      const Vec2f32 points[2] = {laser.a, laser.b};
+      spawn_laser_clear_items(*this, points);
+    }
+  });
+}
+
+void Stage::clear_curvy_laser(CurvyLaserHandle handle, bool to_items) {
+  _entities.kill(handle, true, [&](CurvyLaser& laser) {
+    if (to_items && laser.has_clear_bonus()) {
+      _entities.laser_sample_cache.clear();
+      laser.sample_points(_entities.laser_sample_cache);
+      spawn_laser_clear_items(*this, _entities.laser_sample_cache);
+    }
+  });
+}
+
+void Stage::clear_parametric_laser(ParametricLaserHandle handle, bool to_items) {
+  _entities.kill(handle, true, [&](ParametricLaser& laser) {
+    if (to_items && laser.has_clear_bonus()) {
+      _entities.laser_sample_cache.clear();
+      laser.sample_points(_entities.laser_sample_cache);
+      spawn_laser_clear_items(*this, _entities.laser_sample_cache);
+    }
+  });
+}
+
+void Stage::clear_lasers(const Optional<Vec2f32>& pos, f32 radius, bool to_items, bool force) {
+  _entities.laser_remove_cache.clear();
+
+  const f32 r2 = radius * radius;
+  _entities.laser_lines.for_each([&](LaserLine& laser, FreelistHandle h) {
+    if (laser.dead || (!force && !laser.can_clear())) {
+      return;
+    }
+    if (pos && point_segment_dist2(*pos, laser.a, laser.b) > r2) {
+      return;
+    }
+    _entities.laser_remove_cache.emplace_back(make_entity_handle<EntityKind::LaserLine>(h));
+  });
+
+  const auto polyline_intersects_circle = [&](auto& laser, const Vec2f32& center) -> bool {
+    auto& points = _entities.laser_sample_cache;
+    points.clear();
+    laser.sample_points(points);
+    const f32 r2 = radius * radius;
+    if (points.empty()) {
+      return false;
+    }
+    if (points.size() == 1) {
+      return ran::length2(points.front() - center) <= r2;
+    }
+    for (size_t i = 1; i < points.size(); ++i) {
+      if (point_segment_dist2(center, points[i - 1], points[i]) <= r2) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  _entities.curvy_lasers.for_each([&](CurvyLaser& laser, FreelistHandle h) {
+    if (laser.dead || (!force && !laser.can_clear())) {
+      return;
+    }
+    if (pos && !polyline_intersects_circle(laser, *pos)) {
+      return;
+    }
+    _entities.laser_remove_cache.emplace_back(make_entity_handle<EntityKind::CurvyLaser>(h));
+  });
+
+  _entities.parametric_lasers.for_each([&](ParametricLaser& laser, FreelistHandle h) {
+    if (laser.dead || (!force && !laser.can_clear())) {
+      return;
+    }
+    if (pos && !polyline_intersects_circle(laser, *pos)) {
+      return;
+    }
+    _entities.laser_remove_cache.emplace_back(make_entity_handle<EntityKind::ParametricLaser>(h));
+  });
+
+  for (const auto& handle : _entities.laser_remove_cache) {
+    switch (handle.kind()) {
+      case EntityKind::LaserLine: {
+        clear_laser_line(*handle.to_typed<EntityKind::LaserLine>(), to_items);
+      } break;
+      case EntityKind::CurvyLaser: {
+        clear_curvy_laser(*handle.to_typed<EntityKind::CurvyLaser>(), to_items);
+      } break;
+      case EntityKind::ParametricLaser: {
+        clear_parametric_laser(*handle.to_typed<EntityKind::ParametricLaser>(), to_items);
+      } break;
+      default:
+        kawa_panic("Invalid tag in laser removal");
+        KAWA_UNREACHABLE();
+        break;
+    }
+  }
+  _entities.laser_remove_cache.clear();
 }
 
 void Stage::signal_player_bomb() {

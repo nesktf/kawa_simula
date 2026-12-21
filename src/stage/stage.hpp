@@ -3,6 +3,7 @@
 #include "stage/enemy_entity.hpp"
 #include "stage/entities.hpp"
 #include "stage/item_entity.hpp"
+#include "stage/laser_entity.hpp"
 #include "stage/player_state.hpp"
 #include "stage/proj_entity.hpp"
 #include "stage/task_manager.hpp"
@@ -46,9 +47,15 @@ public:
         return items;
       } else if constexpr (Kind == EntityKind::VisualSprite) {
         return visual_sprites;
-      } else /*if constexpr (Kind == EntityKind::VisualText)*/ {
-        static_assert(Kind == EntityKind::VisualText);
+      } else if constexpr (Kind == EntityKind::VisualText) {
         return visual_texts;
+      } else if constexpr (Kind == EntityKind::LaserLine) {
+        return laser_lines;
+      } else if constexpr (Kind == EntityKind::CurvyLaser) {
+        return curvy_lasers;
+      } else /*if constexpr (Kind == EntityKind::ParametricLaser)*/ {
+        static_assert(Kind == EntityKind::ParametricLaser);
+        return parametric_lasers;
       }
     }
 
@@ -84,8 +91,13 @@ public:
     Freelist<Item> items;
     Freelist<VisualSprite> visual_sprites;
     Freelist<VisualText> visual_texts;
+    Freelist<LaserLine> laser_lines;
+    Freelist<CurvyLaser> curvy_lasers;
+    Freelist<ParametricLaser> parametric_lasers;
     Vec<PendingRemoval> pending_removals;
     Vec<EnemyProjectileHandle> remove_cache;
+    Vec<EntityHandle> laser_remove_cache;
+    Vec<Vec2f32> laser_sample_cache;
   };
 
 public:
@@ -107,11 +119,18 @@ public:
   ItemHandle spawn_item(const ItemType& type, const Vec2f32& pos);
   VisualSpriteHandle spawn_visual_sprite(const Vec2f32& pos);
   VisualTextHandle spawn_visual_text(const Vec2f32& pos);
+  LaserLineHandle spawn_laser_line(const Vec2f32& a, const Vec2f32& b);
+  CurvyLaserHandle spawn_curvy_laser(const Vec2f32& pos, u32 length_ticks);
+  ParametricLaserHandle spawn_parametric_laser(const Vec2f32& pos, LaserRule&& rule);
 
 public:
   void collect_item(ItemHandle handle);
   void clear_enemy_projectile(EnemyProjectileHandle handle, bool to_items = true);
   void clear_projectiles(const Optional<Vec2f32>& pos, f32 radius, bool to_items, bool force);
+  void clear_laser_line(LaserLineHandle handle, bool to_items = true);
+  void clear_curvy_laser(CurvyLaserHandle handle, bool to_items = true);
+  void clear_parametric_laser(ParametricLaserHandle handle, bool to_items = true);
+  void clear_lasers(const Optional<Vec2f32>& pos, f32 radius, bool to_items, bool force);
   void signal_player_bomb();
   void collect_all_items();
   void toggle_pause();

@@ -45,6 +45,7 @@ using UnqArray = ntf::UniqueArray<T>;
 
 using ntf::InlineVec;
 using ntf::make_unique_array;
+using ntf::SmallVec;
 using ntf::uninitialized;
 
 using ntf::TypeBuffer;

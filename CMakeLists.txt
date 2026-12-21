@@ -54,6 +54,7 @@ set(ENGINE_SOURCES
   "${SRC_DIR}/stage/enemy_entity.cpp"
   "${SRC_DIR}/stage/entities.cpp"
   "${SRC_DIR}/stage/item_entity.cpp"
+  "${SRC_DIR}/stage/laser_entity.cpp"
   "${SRC_DIR}/stage/player_state.cpp"
   "${SRC_DIR}/stage/proj_entity.cpp"
   "${SRC_DIR}/stage/visual_entity.cpp"
