@@ -1,6 +1,7 @@
 #include "stage/laser_entity.hpp"
 
 #include "util/logger.hpp"
+
 #include <sol/sol.hpp>
 
 namespace kawa {
@@ -85,9 +86,6 @@ CurvyLaserHandle CurvyLaser::spawn(container_type& cont, TaskManager& tasks, con
 
 void CurvyLaser::push_trail() {
   kawa_assert(!_trail.empty());
-  if (_trail.empty()) {
-    return;
-  }
   const u32 capacity = static_cast<u32>(_trail.size());
   if (trail_count < capacity) {
     _trail[(trail_begin + trail_count) % capacity] = pos;

@@ -96,7 +96,15 @@ void LuaStage::finish() const {
 }
 
 void LuaStage::clear_lasers(sol::optional<sol::table> opts) const {
-  KAWA_UNUSED(opts);
+  const bool to_items = opts ? opts->get_or("to_items", true) : true;
+  const bool force = opts ? opts->get_or("force", false) : false;
+  Optional<Vec2f32> center;
+  f32 radius = 0.f;
+  if (opts) {
+    center = LuaContext::parse_vec2((*opts)["pos"]);
+    radius = (*opts).get_or("radius", 0.f);
+  }
+  _stage->clear_lasers(center, radius, to_items, force);
 }
 
 void LuaStage::clear_projs(sol::optional<sol::table> opts) const {

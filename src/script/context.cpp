@@ -9,6 +9,7 @@
 #include "script/draw_api.hpp"
 #include "script/enemy_api.hpp"
 #include "script/item_api.hpp"
+#include "script/laser_api.hpp"
 #include "script/player_api.hpp"
 #include "script/proj_api.hpp"
 #include "script/stage_api.hpp"
@@ -66,6 +67,19 @@ LuaFuncRef& LuaFuncRef::operator=(LuaFuncRef&& other) noexcept {
   if (this != &other) {
     _storage->func = std::move(other._storage->func);
     other._storage->func = {};
+  }
+  return *this;
+}
+
+LuaFuncRef::LuaFuncRef(const LuaFuncRef& other) noexcept {
+  kawa_assert(!other.moved_from());
+  _storage.construct(other.func());
+}
+
+LuaFuncRef& LuaFuncRef::operator=(const LuaFuncRef& other) noexcept {
+  kawa_assert(!other.moved_from());
+  if (this != &other) {
+    _storage->func = other._storage->func;
   }
   return *this;
 }
@@ -459,40 +473,91 @@ void register_core_api(sol::table api, LuaContext& ctx) {
   api.new_usertype<LuaAnimRef>("Anim", sol::no_constructor);
   api.new_usertype<LuaFontRef>("Font", sol::no_constructor);
 
+  api.new_usertype<LaserRule>("LaserRule", sol::no_constructor);
+  api.set_function("laser_rule_linear", [](sol::object vel_obj) -> LaserRule {
+    const auto vel = LuaContext::parse_vec2(vel_obj);
+    if (!vel) {
+      throw sol::error("laser_rule_linear requires a vel vector");
+    }
+    return LaserRule::make_linear(*vel);
+  });
+  api.set_function("laser_rule_accel", [](sol::object vel_obj, sol::object acc_obj) -> LaserRule {
+    const auto vel = LuaContext::parse_vec2(vel_obj);
+    const auto acc = LuaContext::parse_vec2(acc_obj);
+    if (!vel || !acc) {
+      throw sol::error("laser_rule_accel requires vel and acc vectors");
+    }
+    return LaserRule::make_accel(*vel, *acc);
+  });
+  api.set_function("laser_rule_sine",
+                   [](sol::object vel_obj, sol::object amplitude_obj, f32 freq,
+                      sol::optional<f32> phase) -> LaserRule {
+                     const auto vel = LuaContext::parse_vec2(vel_obj);
+                     const auto amplitude = LuaContext::parse_vec2(amplitude_obj);
+                     if (!vel || !amplitude) {
+                       throw sol::error("laser_rule_sine requires vel and amplitude vectors");
+                     }
+                     return LaserRule::make_sine(*vel, *amplitude, freq, phase.value_or(0.f));
+                   });
+  api.set_function(
+    "laser_rule_sine_expanding",
+    [](sol::object vel_obj, f32 amplitude, f32 freq, sol::optional<f32> phase) -> LaserRule {
+      const auto vel = LuaContext::parse_vec2(vel_obj);
+      if (!vel) {
+        throw sol::error("laser_rule_sine_expanding requires a vel vector");
+      }
+      return LaserRule::make_sine_exp(*vel, amplitude, freq, phase.value_or(0.f));
+    });
+  api.set_function(
+    "laser_rule_arc",
+    [](sol::object radius_obj, f32 turn_speed, sol::optional<f32> time_ofs) -> LaserRule {
+      const auto radius = LuaContext::parse_vec2(radius_obj);
+      if (!radius) {
+        throw sol::error("laser_rule_arc requires a radius vector");
+      }
+      return LaserRule::make_arc(*radius, turn_speed, time_ofs.value_or(0.f));
+    });
+  api.set_function("laser_rule", [](sol::protected_function func) -> LaserRule {
+    return LaserRule::from_func(func);
+  });
+
   // clang-format off
   api.new_usertype<LuaStage>("Stage",
     sol::no_constructor,
-    "width",             sol::property(&LuaStage::width),
-    "height",            sol::property(&LuaStage::height),
-    "center",            sol::property(&LuaStage::center),
-    "ticks",             sol::property(&LuaStage::ticks),
-    "difficulty",        sol::property([](const LuaStage& s) { return (u8)s.difficulty(); }),
-    "viewport",          sol::property(&LuaStage::viewport),
-    "events",            sol::property(&LuaStage::events),
-    "bounds",            &LuaStage::bounds,
-    "in_bounds",         &LuaStage::in_bounds,
-    "shake",             &LuaStage::shake,
-    "clear_hazards",     &LuaStage::clear_hazards,
-    "bookmark",          &LuaStage::bookmark,
-    "show_title",        &LuaStage::show_title,
-    "finish",            &LuaStage::finish,
-    "clear_lasers",      &LuaStage::clear_lasers,
-    "clear_projs",       &LuaStage::clear_projs,
-    "nearest_enemy",     &LuaStage::nearest_enemy,
-    "enemies_in_radius", &LuaStage::enemies_in_radius,
-    "get_boss",          &LuaStage::get_boss,
-    "collect_all_items", &LuaStage::collect_all_items,
-    "spawn_enemy",       &LuaStage::spawn_enemy,
-    "spawn_proj",        &LuaStage::spawn_proj,
-    "spawn_proj_n",      &LuaStage::spawn_proj_n,
-    "spawn_shot",        &LuaStage::spawn_shot,
-    "spawn_shot_n",      &LuaStage::spawn_shot_n,
-    "spawn_item",        &LuaStage::spawn_item,
-    "spawn_items",       &LuaStage::spawn_items,
-    "spawn_particle",    &LuaStage::spawn_particle,
-    "spawn_particle_n",  &LuaStage::spawn_particle_n,
-    "spawn_sprite",      &LuaStage::spawn_sprite,
-    "spawn_text",        &LuaStage::spawn_text
+    "width",                  sol::property(&LuaStage::width),
+    "height",                 sol::property(&LuaStage::height),
+    "center",                 sol::property(&LuaStage::center),
+    "ticks",                  sol::property(&LuaStage::ticks),
+    "difficulty",             sol::property([](const LuaStage& s) { return (u8)s.difficulty(); }),
+    "viewport",               sol::property(&LuaStage::viewport),
+    "events",                 sol::property(&LuaStage::events),
+    "bounds",                 &LuaStage::bounds,
+    "in_bounds",              &LuaStage::in_bounds,
+    "shake",                  &LuaStage::shake,
+    "clear_hazards",          &LuaStage::clear_hazards,
+    "bookmark",               &LuaStage::bookmark,
+    "show_title",             &LuaStage::show_title,
+    "finish",                 &LuaStage::finish,
+    "clear_lasers",           &LuaStage::clear_lasers,
+    "clear_projs",            &LuaStage::clear_projs,
+    "nearest_enemy",          &LuaStage::nearest_enemy,
+    "enemies_in_radius",      &LuaStage::enemies_in_radius,
+    "get_boss",               &LuaStage::get_boss,
+    "collect_all_items",      &LuaStage::collect_all_items,
+    "spawn_enemy",            &LuaStage::spawn_enemy,
+    "spawn_proj",             &LuaStage::spawn_proj,
+    "spawn_proj_n",           &LuaStage::spawn_proj_n,
+    "spawn_shot",             &LuaStage::spawn_shot,
+    "spawn_shot_n",           &LuaStage::spawn_shot_n,
+    "spawn_item",             &LuaStage::spawn_item,
+    "spawn_items",            &LuaStage::spawn_items,
+    "spawn_particle",         &LuaStage::spawn_particle,
+    "spawn_particle_n",       &LuaStage::spawn_particle_n,
+    "spawn_sprite",           &LuaStage::spawn_sprite,
+    "spawn_text",             &LuaStage::spawn_text,
+    "spawn_laser_line",       &LuaStage::spawn_laser_line,
+    "spawn_laser_curvy",      &LuaStage::spawn_laser_curvy,
+    "spawn_laser_parametric", &LuaStage::spawn_laser_parametric
   );
 
   api.new_usertype<LuaPlayer>("Player",
@@ -583,8 +648,7 @@ void register_core_api(sol::table api, LuaContext& ctx) {
     "is_alive",     &LuaVisualSprite::is_alive
   );
 
-  api.new_usertype<LuaVisualText>(
-    "VisualText",
+  api.new_usertype<LuaVisualText>("VisualText",
     sol::no_constructor,
     sol::base_classes, sol::bases<LuaEntity>(),
     "text",     sol::property(&LuaVisualText::text, &LuaVisualText::set_text),
@@ -601,6 +665,53 @@ void register_core_api(sol::table api, LuaContext& ctx) {
     "kill",     &LuaVisualText::kill,
     "is_alive", &LuaVisualText::is_alive
   );
+
+  api.new_usertype<LuaLaserLine>("LaserLine",
+    sol::no_constructor,
+    sol::base_classes, sol::bases<LuaEntity>(),
+    "pos",              sol::property(&LuaLaserLine::pos, &LuaLaserLine::set_pos),
+    "width",            sol::property(&LuaLaserLine::width, &LuaLaserLine::set_width),
+    "color",            sol::property(&LuaLaserLine::color, &LuaLaserLine::set_color),
+    "collision_active", sol::property(&LuaLaserLine::collision_active),
+    "age",              sol::property(&LuaLaserLine::age),
+    "events",           sol::property(&LuaLaserLine::events),
+    "set_endpoints",    &LuaLaserLine::set_endpoints,
+    "set_pos_angle",    &LuaLaserLine::set_pos_angle,
+    "clear",            &LuaLaserLine::clear,
+    "kill",             &LuaLaserLine::kill,
+    "is_alive",         &LuaEntity::is_alive
+  );
+
+  api.new_usertype<LuaCurvyLaser>("CurvyLaser",
+    sol::no_constructor,
+    sol::base_classes, sol::bases<LuaEntity>(),
+    "pos",              sol::property(&LuaCurvyLaser::pos, &LuaCurvyLaser::set_pos),
+    "width",            sol::property(&LuaCurvyLaser::width, &LuaCurvyLaser::set_width),
+    "color",            sol::property(&LuaCurvyLaser::color, &LuaCurvyLaser::set_color),
+    "collision_active", sol::property(&LuaCurvyLaser::collision_active),
+    "age",              sol::property(&LuaCurvyLaser::age),
+    "events",           sol::property(&LuaCurvyLaser::events),
+    "set_movement",     &LuaCurvyLaser::set_movement,
+    "clear",            &LuaCurvyLaser::clear,
+    "kill",             &LuaCurvyLaser::kill,
+    "is_alive",         &LuaEntity::is_alive
+  );
+
+  api.new_usertype<LuaParametricLaser>("ParametricLaser",
+    sol::no_constructor,
+    sol::base_classes, sol::bases<LuaEntity>(),
+    "pos",              sol::property(&LuaParametricLaser::pos, &LuaParametricLaser::set_pos),
+    "width",            sol::property(&LuaParametricLaser::width, &LuaParametricLaser::set_width),
+    "color",            sol::property(&LuaParametricLaser::color, &LuaParametricLaser::set_color),
+    "collision_active", sol::property(&LuaParametricLaser::collision_active),
+    "age",              sol::property(&LuaParametricLaser::age),
+    "events",           sol::property(&LuaParametricLaser::events),
+    "pos_at",           &LuaParametricLaser::pos_at,
+    "clear",            &LuaParametricLaser::clear,
+    "kill",             &LuaParametricLaser::kill,
+    "is_alive",         &LuaEntity::is_alive
+  );
+
 
   // this one is used by task_bind
   api.new_usertype<LuaEntity>("__Entity",
@@ -950,9 +1061,6 @@ u32 ScriptContext::init(LangStore& lang, SaveStore& saves, Span<const ModManifes
       } break;
       case RegistrationEntry::TYPE_ITEM: {
         LuaContext::register_item(id, args);
-      } break;
-      case RegistrationEntry::TYPE_LASER: {
-        LuaContext::register_laser(id, args);
       } break;
       case RegistrationEntry::TYPE_BOSS: {
         LuaContext::register_boss(id, args);

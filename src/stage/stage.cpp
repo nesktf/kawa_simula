@@ -249,6 +249,10 @@ void update_entities(Stage::EntityState& ents, TaskManager& tasks, const Vec2f32
     if constexpr (std::same_as<T, LaserLine>) {
       can_activate = laser.age >= laser.charge_ticks;
     }
+    if constexpr (std::same_as<T, CurvyLaser>) {
+      laser.movement.update_pos(laser.pos);
+      laser.push_trail();
+    }
     if (!laser.is_activated() && can_activate) {
       laser.set_flag(T::FLAG_COLLISION_ACTIVE);
       laser.set_flag(T::FLAG_ACTIVATED);
@@ -708,7 +712,7 @@ void Stage::collect_item(ItemHandle handle) {
       value = ran::clamp(1.f - (_player.pos.y - poc) / ran::max(1.f, bottom - poc), 0.1f, 1.f);
     }
 
-    _script->on_item_collect(*this, h, value);
+    _script->on_item_collect(*this, EntityHandle{h}, value);
     tasks().signal_event(item.collected_event());
     if (!type.on_collect) {
       _player.score += static_cast<u64>(100.f * value);
@@ -934,6 +938,30 @@ u32 Stage::enemies_in_radius(Vec<EnemyHandle>& out, const Vec2f32& pos, f32 radi
     }
   });
   return count;
+}
+
+bool Stage::entity_alive_any(EntityHandle handle) const noexcept {
+  switch (handle.kind()) {
+    case EntityKind::Enemy:
+      return _entities.enemies.has(handle.value());
+    case EntityKind::EnemyProjectile:
+      return _entities.enemy_projectiles.has(handle.value());
+    case EntityKind::PlayerShot:
+      return _entities.player_shots.has(handle.value());
+    case EntityKind::Item:
+      return _entities.items.has(handle.value());
+    case EntityKind::VisualSprite:
+      return _entities.visual_sprites.has(handle.value());
+    case EntityKind::VisualText:
+      return _entities.visual_texts.has(handle.value());
+    case EntityKind::LaserLine:
+      return _entities.laser_lines.has(handle.value());
+    case EntityKind::CurvyLaser:
+      return _entities.curvy_lasers.has(handle.value());
+    case EntityKind::ParametricLaser:
+      return _entities.parametric_lasers.has(handle.value());
+  }
+  return false;
 }
 
 } // namespace kawa

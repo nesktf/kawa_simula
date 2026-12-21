@@ -18,7 +18,6 @@ struct RegistrationEntry {
   enum Type {
     TYPE_ENEMY = 0,
     TYPE_ITEM,
-    TYPE_LASER,
     TYPE_BOSS,
     TYPE_PLAYER,
     TYPE_STAGE,
@@ -46,7 +45,6 @@ public:
   static void register_player(const NamespacedKey& id, sol::table args);
   static void register_item(const NamespacedKey& id, sol::table args);
   static void register_enemy(const NamespacedKey& id, sol::table args);
-  static void register_laser(const NamespacedKey& id, sol::table args);
   static void register_stage(const NamespacedKey& id, sol::table args);
   static void register_story(const NamespacedKey& id, sol::table args);
   static void register_spell(const NamespacedKey& id, sol::table args);

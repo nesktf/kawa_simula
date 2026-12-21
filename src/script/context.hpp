@@ -23,7 +23,8 @@ public:
   ~LuaFuncRef() noexcept;
   LuaFuncRef(LuaFuncRef&& other) noexcept;
   LuaFuncRef& operator=(LuaFuncRef&& other) noexcept;
-  KAWA_NO_COPY(LuaFuncRef);
+  LuaFuncRef(const LuaFuncRef& other) noexcept;
+  LuaFuncRef& operator=(const LuaFuncRef& other) noexcept;
 
 public:
   LuaFuncRef& assign(const sol::protected_function& func);

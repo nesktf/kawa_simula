@@ -9,7 +9,7 @@
 namespace kawa {
 
 bool LuaEntity::is_alive() const {
-  return _stage->entity_alive(*_handle.to_typed<EntityKind::Enemy>());
+  return _stage->entity_alive_any(_handle);
 }
 
 LuaEnemy::LuaEnemy(Stage& stage, EnemyHandle handle) noexcept :

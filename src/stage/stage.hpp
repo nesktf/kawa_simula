@@ -136,6 +136,7 @@ public:
   void toggle_pause();
   Optional<EnemyHandle> nearest_enemy(const Vec2f32& pos, f32 max_dist) const;
   u32 enemies_in_radius(Vec<EnemyHandle>& out, const Vec2f32& pos, f32 radius) const;
+  bool entity_alive_any(EntityHandle handle) const noexcept;
 
 public:
   template<EntityKind Kind>

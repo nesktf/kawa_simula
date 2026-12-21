@@ -9,6 +9,9 @@ class LuaProjectile;
 class LuaItem;
 class LuaVisualSprite;
 class LuaVisualText;
+class LuaLaserLine;
+class LuaCurvyLaser;
+class LuaParametricLaser;
 
 class LuaStage {
 public:
@@ -56,6 +59,9 @@ public:
   sol::table spawn_particle_n(u32 n, sol::protected_function spawner) const;
   LuaVisualSprite spawn_sprite(sol::table args) const;
   LuaVisualText spawn_text(sol::table args) const;
+  LuaLaserLine spawn_laser_line(sol::table args) const;
+  LuaCurvyLaser spawn_laser_curvy(sol::table args) const;
+  LuaParametricLaser spawn_laser_parametric(sol::table args) const;
 
 private:
   Ref<Stage> _stage;
