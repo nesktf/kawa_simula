@@ -130,4 +130,9 @@ KAWA_NORETURN void kawa__panic_handler(const char* file, const char* func, int l
 } // extern "C"
 #endif
 
+// This allows us to catch thrown `sol::error` messages from `sol::protected_function_result`.
+// Maybe we should instead define a custom exception handler in sol. For now this should be fine
+// as long as we use LuaJIT AND we have compiler support for exception interop
+#define SOL_EXCEPTIONS_SAFE_PROPAGATION 0
+
 #endif // KAWA_MACRO_H
